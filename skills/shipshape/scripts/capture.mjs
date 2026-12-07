@@ -74,14 +74,20 @@ async function startServer(start) {
     stdio: ["ignore", "pipe", "pipe"],
   });
   let log = "";
-  child.stdout.on("data", (d) => (log += d));
-  child.stderr.on("data", (d) => (log += d));
+  const logFile = path.join(workDir, "server.log");
+  fs.writeFileSync(logFile, "");
+  const onData = (d) => {
+    log += d;
+    fs.appendFileSync(logFile, d);
+  };
+  child.stdout.on("data", onData);
+  child.stderr.on("data", onData);
+  child.on("exit", (code, sig) => fs.appendFileSync(logFile, `\n[shipshape] server exited: code ${code} signal ${sig}\n`));
   const deadline = Date.now() + (start.timeoutMs ?? 120_000);
   while (Date.now() < deadline) {
     if (child.exitCode !== null) fail(`Server exited early:\n${log.slice(-2000)}`);
     try {
       await fetch(baseUrl, { redirect: "manual" });
-      fs.writeFileSync(path.join(workDir, "server.log"), log);
       return child;
     } catch {
       await sleep(500);
@@ -325,6 +331,12 @@ async function recordDemo(browser) {
 }
 
 async function runStep(page, s) {
+  if (s.if) {
+    // Conditional steps, e.g. log in only when the login form is showing.
+    const shown = await page.locator(s.if).first().isVisible({ timeout: 2000 }).catch(() => false);
+    if (shown) for (const t of s.then ?? []) await runStep(page, t);
+    return;
+  }
   if (s.goto) await page.goto(baseUrl + s.goto, { waitUntil: "networkidle", timeout: 90_000 });
   else if (s.wait) await page.waitForTimeout(s.wait);
   else if (s.click) await page.locator(s.click).first().click();

@@ -42,7 +42,7 @@ Write `.shipshape/capture.json` (and make sure `.shipshape/` is in `.gitignore`)
 {
   "name": "Project Name",
   "start": { "command": "npm run dev -- -p 3077", "port": 3077, "env": { "SUPABASE_URL": "" } },
-  "baseUrl": "http://127.0.0.1:3077",
+  "baseUrl": "http://localhost:3077",
   "displayUrl": "project.vercel.app",
   "colorScheme": "dark",
   "outDir": "docs/readme",
@@ -62,11 +62,12 @@ Write `.shipshape/capture.json` (and make sure `.shipshape/` is in `.gitignore`)
 }
 ```
 
+- Use `http://localhost:<port>` for `baseUrl`, not `127.0.0.1`: Next.js dev blocks its own scripts for other origins, so the page never hydrates (numbers stuck at 0, empty charts).
 - `start.env` forces sample mode. Variables set here win over `.env.local` in Next.js and Vite, so set the keys the app checks to `""` to turn its database off. Use an unusual free port.
 - If there's no way to run it locally but there is a public live URL showing only demo or non-personal data, leave out `start` and set `baseUrl` to the live URL.
 - `hide`: CSS selectors to hide in every capture, e.g. a "sample data" banner or cookie notice. Dev overlays (Next.js, Vite) are always hidden. If you hide a sample-data banner, say in the README that screenshots use sample data.
 - Pages: 2–5, each showing one feature. Per-page options: `waitFor` (selector), `before` (steps like the flow's, e.g. open a tab), `settleMs`, `fullPage`, `mobile: false`, `desktop: false`.
-- Flow steps (also usable in a page's `before`): `goto`, `wait`, `click`, `hover`, `type: [selector, text]`, `press`, `scroll` (+`duration`), `scrollTo` (+`offset`: px of space left above the element, default 80); any step can add `after` (ms). Aim for 8–15 seconds showing the main thing the app does. No login screens, no long waits.
+- Flow steps (also usable in a page's `before`): `goto`, `wait`, `click`, `hover`, `type: [selector, text]`, `press`, `scroll` (+`duration`), `scrollTo` (+`offset`: px of space left above the element, default 80), and `{ "if": selector, "then": [steps] }` to run steps only when something is showing (e.g. log in to a local admin with a test password from the env you set, only when the login form is there); any step can add `after` (ms). Aim for 8–15 seconds showing the main thing the app does. No login screens, no long waits.
 - Theme: the default is a dark violet/teal gradient. If the app has a strong brand color, pick a background that fits it.
 
 ### 4. Capture
