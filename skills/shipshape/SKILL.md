@@ -37,6 +37,8 @@ Read the existing README, `package.json` (or the equivalent), the main entry poi
 Ask the user at most 2 short questions, and only if you can't infer the answer. Usually: who's the audience (employers looking at a portfolio, or developers who'll use it), and is there a live URL.
 
 ### 3. Plan the capture
+Read `$SKILL/LESSONS.md` first: it holds what earlier runs got wrong.
+
 Write `.shipshape/capture.json` (and make sure `.shipshape/` is in `.gitignore`):
 
 ```json
@@ -68,7 +70,7 @@ Write `.shipshape/capture.json` (and make sure `.shipshape/` is in `.gitignore`)
 - If there's no way to run it locally but there is a public live URL showing only demo or non-personal data, leave out `start` and set `baseUrl` to the live URL.
 - `hide`: CSS selectors to hide in every capture, e.g. a "sample data" banner or cookie notice. Dev overlays (Next.js, Vite) are always hidden. If you hide a sample-data banner, say in the README that screenshots use sample data.
 - Pages: 2–5, each showing one feature. Per-page options: `waitFor` (selector), `before` (steps like the flow's, e.g. open a tab), `settleMs`, `fullPage`, `mobile: false`, `desktop: false`.
-- Flow steps (also usable in a page's `before`): `goto`, `wait`, `click`, `hover`, `type: [selector, text]`, `fill: [selector, value]` (sets it at once; use for date and time inputs), `select: [selector, option value]`, `upload: [selector, file path from the repo root]`, `press`, `scroll` (+`duration`), `scrollTo` (+`offset`: px of space left above the element, default 80), and `{ "if": selector, "then": [steps] }` to run steps only when something is showing (e.g. log in to a local admin with a test password from the env you set, only when the login form is there); any step can add `after` (ms). Aim for 8–15 seconds showing the main thing the app does. No login screens, no long waits.
+- Flow steps (also usable in a page's `before`): `goto`, `wait`, `click`, `hover`, `type: [selector, text]`, `fill: [selector, value]` (sets it at once; use for date and time inputs), `select: [selector, option value]`, `upload: [selector, file path from the repo root]`, `press`, `scroll` (+`duration`), `scrollTo` (+`offset`: px of space left above the element, default 80), and `{ "if": selector, "then": [steps] }` to run steps only when something is showing (e.g. log in to a local admin with a test password from the env you set, only when the login form is there); any step can add `after` (ms). Click by `href`, id or `data-*` attribute where you can; `text=` selectors break when the copy changes. Aim for 8–15 seconds showing the main thing the app does. No login screens, no long waits.
 - `privacy.allow`: text the scan may ignore, as plain strings or `"/regex/"`, e.g. `{ "privacy": { "allow": ["me@mysite.dev"] } }`. Only with the user's yes.
 - Theme: the default is a dark violet/teal gradient. If the app has a strong brand color, pick a background that fits it.
 
@@ -105,6 +107,20 @@ On the same branch, fix what's safe and obviously right: add `.shipshape/` and m
      and that the social preview image has to be uploaded by hand (Settings → General → Social preview → `docs/readme/social-preview.jpg`). GitHub only shows that setting on public repos; for a private repo, say it's for when they go public (the check lists it under `later`)
    - where the demo MP4 is, for posting
 4. Ask whether to push the branch and open a draft PR. On a yes: `git push -u origin HEAD` then `gh pr create --draft --fill`, using a PR body that shows the hero image and the before/after score.
+
+### 8. Improve Shipshape
+Every run should leave the skill a little better. After delivering, spend a minute on this:
+
+1. List the friction from this run: anything that failed and needed a retry, anything you did by hand that a script could do, any image you had to retake, anything the user corrected.
+2. For each item, pick one:
+   - **Fix it** if the fix is small, generic and clearly right: a script bug, a missing option, a wrong or missing line in this file. Add a test when it touches `check.mjs` or `privacy.mjs`, then run `npm test --prefix "$SKILL"`.
+   - **Note it** in `$SKILL/LESSONS.md` (one generic line) if it might be a one-off.
+   - **Promote it** if `LESSONS.md` already has it: fix it in a script or this file, then move the line to the Promoted list.
+   - **Skip it** if it was about that repo only.
+3. Keep this file tight. When you add a line, look for one to cut or merge.
+4. Commit in the Shipshape repo (`git -C "$SKILL" rev-parse --show-toplevel`) on a branch, never its default branch: `git switch -c improve/<date>` unless you're already on a non-default branch. Never put repo names, personal data or secrets in the skill. Tell the user in one or two lines what changed in the skill, and ask before pushing.
+
+If nothing went wrong, say so and skip the commit.
 
 ## Adding a sample mode
 

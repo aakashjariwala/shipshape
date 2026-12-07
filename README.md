@@ -84,10 +84,11 @@ flowchart LR
   skill --> readme["README.md<br/>on a new branch"]
 ```
 
-- **`SKILL.md`** is the playbook: check the repo, understand the project, plan the capture, capture and look at every image, write the README, fix the cheap stuff, deliver on a branch.
+- **`SKILL.md`** is the playbook: check the repo, understand the project, plan the capture, capture and look at every image, write the README, fix the cheap stuff, deliver on a branch, then improve itself.
 - **`check.mjs`** scores the repo and scans the full git history for secrets (Anthropic, OpenAI, Stripe, AWS, GitHub, Supabase service-role keys and more). Read-only.
 - **`capture.mjs`** starts your app on a free port with env overrides that force sample data, screenshots each page on desktop (1440 wide, 2x) and phone (3x), hides dev overlays, frames everything, records the demo at 2x with each frame's real timing, and makes the GIF and MP4.
 - **`privacy.mjs`** is the screenshot scan, with tests (`npm test` in `skills/shipshape`).
+- **`LESSONS.md`** is how it gets better with use. After each run, Claude fixes small, generic problems in the scripts or the playbook, and notes possible one-offs here. A lesson that comes up twice gets fixed for good. Changes land on a branch, like everything else.
 - **`templates/sample-mode/`** holds the in-memory Supabase client and the data skeleton the sample-mode recipe starts from.
 
 Built and tested on Next.js apps (App Router, Supabase, Vercel or Cloudflare). CLIs and libraries get a README with real usage output instead of screenshots.
