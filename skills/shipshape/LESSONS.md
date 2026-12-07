@@ -19,6 +19,7 @@ Rules for this file:
 
 ## Promoted (kept short, for history)
 
+- 2026-12-07: in a copy of a team project, `check.mjs` scored the team's original repo, because gh's default remote was `upstream`. It now reads the repo `origin` points to. Pass `-R owner/repo` to every `gh` command in such repos.
 - 2026-12-07: `check.mjs` missed a Mapbox token that GitHub then blocked. It now reports Mapbox tokens (public ones as low).
 - 2026-12-07: a demo flow broke when a button's text changed. `SKILL.md` step 3 now says to click by `href`, id or `data-*`.
 - 2026-12-07: `--demo-only` deleted `.shipshape/raw/`. Fixed in `capture.mjs`.

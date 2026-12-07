@@ -48,7 +48,10 @@ add("readme-visuals", "README shows screenshots or a demo GIF", 10, /!\[[^\]]*\]
 add("readme-run", "README says how to run it", 5, /```(bash|sh|shell|console)?\s*\n[^`]*(npm|npx|pnpm|yarn|bun|node|deno|pip|uv|python3?|cargo|go|make|docker|\.?\/?mvnw?|\.?\/?gradlew?|java|javac|dotnet|ruby|bundle|rails|php|composer|swift|flutter)\b/i.test(readme) || /`(npm|pnpm|yarn|bun) (run )?(dev|start|install)`/.test(readme));
 
 // ------------------------------------------------------------ GitHub metadata
-const ghRaw = sh("gh", ["repo", "view", "--json", "description,repositoryTopics,homepageUrl,visibility,usesCustomOpenGraphImage,nameWithOwner"]);
+// Read the repo `origin` points to. Plain `gh repo view` follows gh's default remote, which in a copy of a
+// team project is often the team's original repo (an `upstream` marked gh-resolved=base).
+const originSlug = (sh("git", ["remote", "get-url", "origin"]) ?? "").trim().match(/github\.com[:/]([^/]+\/[^/]+?)(?:\.git)?$/)?.[1];
+const ghRaw = sh("gh", ["repo", "view", ...(originSlug ? [originSlug] : []), "--json", "description,repositoryTopics,homepageUrl,visibility,usesCustomOpenGraphImage,nameWithOwner"]);
 const gh = ghRaw ? JSON.parse(ghRaw) : null;
 if (gh) {
   const topics = (gh.repositoryTopics ?? []).map((t) => t.name ?? t.topic?.name ?? t);
