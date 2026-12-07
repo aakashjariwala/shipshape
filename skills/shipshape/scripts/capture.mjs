@@ -365,6 +365,9 @@ async function runStep(page, s) {
   else if (s.click) await page.locator(s.click).first().click();
   else if (s.hover) await page.locator(s.hover).first().hover();
   else if (s.type) await page.locator(s.type[0]).first().pressSequentially(s.type[1], { delay: 60 });
+  else if (s.select) await page.locator(s.select[0]).first().selectOption(s.select[1]);
+  else if (s.fill) await page.locator(s.fill[0]).first().fill(s.fill[1]);
+  else if (s.upload) await page.locator(s.upload[0]).first().setInputFiles(path.resolve(repoRoot, s.upload[1]));
   else if (s.press) await page.keyboard.press(s.press);
   else if (s.scroll !== undefined) await smoothScroll(page, s.scroll, s.duration ?? 1200);
   else if (s.scrollTo) {

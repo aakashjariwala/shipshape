@@ -28,6 +28,8 @@ if (sh("git", ["rev-parse", "--is-inside-work-tree"])?.trim() !== "true") {
 }
 
 const tracked = (sh("git", ["ls-files"]) ?? "").split("\n").filter(Boolean);
+// Installed dependencies (node_modules, Python virtualenvs, vendor/): never scanned, but committing them is flagged.
+const VENDORED = /(^|\/)(node_modules|bower_components|site-packages|\.?venv|vendor)\//;
 const checks = [];
 const later = []; // not scored: things that only apply once the repo is public
 const add = (id, label, weight, pass, detail = "") => checks.push({ id, label, weight, pass: Boolean(pass), detail });
@@ -43,7 +45,7 @@ add("readme", "Has a README", 5, readme.length > 0);
 add("readme-real", "README isn't framework boilerplate", 5, readme.length > 0 && !boilerplate, boilerplate ? "Still the create-*-app template" : "");
 add("readme-depth", "README explains the project (30+ lines)", 5, readmeLines >= 30, `${readmeLines} non-empty lines`);
 add("readme-visuals", "README shows screenshots or a demo GIF", 10, /!\[[^\]]*\]\([^)]+\.(png|jpe?g|gif|webp|svg)\)|<img\s/i.test(readme));
-add("readme-run", "README says how to run it", 5, /```(bash|sh|shell|console)?\s*\n[^`]*(npm|npx|pnpm|yarn|bun|node|deno|pip|uv|python3?|cargo|go|make|docker)\b/i.test(readme) || /`(npm|pnpm|yarn|bun) (run )?(dev|start|install)`/.test(readme));
+add("readme-run", "README says how to run it", 5, /```(bash|sh|shell|console)?\s*\n[^`]*(npm|npx|pnpm|yarn|bun|node|deno|pip|uv|python3?|cargo|go|make|docker|\.?\/?mvnw?|\.?\/?gradlew?|java|javac|dotnet|ruby|bundle|rails|php|composer|swift|flutter)\b/i.test(readme) || /`(npm|pnpm|yarn|bun) (run )?(dev|start|install)`/.test(readme));
 
 // ------------------------------------------------------------ GitHub metadata
 const ghRaw = sh("gh", ["repo", "view", "--json", "description,repositoryTopics,homepageUrl,visibility,usesCustomOpenGraphImage,nameWithOwner"]);
@@ -65,7 +67,7 @@ if (gh) {
 // Config the app reads from the environment. Standard ones (NODE_ENV, PATH…) and template folders don't count.
 const STD_ENV = /^(NODE_ENV|PATH|HOME|CI|PORT|TZ|PWD|SHELL|USER|TMPDIR|LANG|DEBUG|NEXT_RUNTIME|VERCEL(_\w+)?)$/;
 const envNames = (src) => [...src.matchAll(/process\.env\.([A-Za-z_]\w*)|process\.env\[["']([A-Za-z_]\w*)["']\]|import\.meta\.env\.([A-Za-z_]\w*)|os\.environ(?:\.get)?\(?\[?["']([A-Za-z_]\w*)|getenv\(["']([A-Za-z_]\w*)/g)].map((m) => m.slice(1).find(Boolean));
-const usesEnv = tracked.some((f) => /\.(m?[jt]sx?|py|rb|go)$/.test(f) && !/node_modules|(^|\/)templates?\//.test(f) && envNames(read(f)).some((n) => !STD_ENV.test(n)));
+const usesEnv = tracked.some((f) => /\.(m?[jt]sx?|py|rb|go)$/.test(f) && !/node_modules|(^|\/)templates?\//.test(f) && !VENDORED.test(f) && envNames(read(f)).some((n) => !STD_ENV.test(n)));
 const envExample = tracked.find((f) => /(^|\/)\.env\.(example|sample|template)$/.test(f));
 add("license", "Has a LICENSE", 5, tracked.some((f) => /^(licen[sc]e|copying)(\.|$)/i.test(f)));
 add("env-example", "Env vars documented in .env.example", 5, !usesEnv || envExample, usesEnv ? (envExample ?? "uses env vars, no example file") : "no env vars used");
@@ -73,7 +75,9 @@ const gitignore = read(".gitignore");
 add("gitignore-env", ".gitignore keeps .env files out", 10, /^\.env/m.test(gitignore) || /^\*\.env|^\.env\*/m.test(gitignore) || !usesEnv);
 
 const secretFileRe = /(^|\/)(\.env(\.(?!example$|sample$|template$)[^/]+)?|.*\.pem|.*\.p12|.*\.key|id_rsa|id_ed25519|credentials\.json|service-?account.*\.json|.*\.local\.sql)$/i;
-const secretFiles = tracked.filter((f) => secretFileRe.test(f));
+const secretFiles = tracked.filter((f) => secretFileRe.test(f) && !VENDORED.test(f));
+const vendoredDirs = [...new Set(tracked.filter((f) => VENDORED.test(f)).map((f) => f.slice(0, f.search(VENDORED) + f.match(VENDORED)[0].length).replace(/\/$/, "")))];
+add("no-vendored", "No installed dependencies committed", 5, vendoredDirs.length === 0, vendoredDirs.slice(0, 5).join(", ") + (vendoredDirs.length > 5 ? ` (+${vendoredDirs.length - 5} more)` : ""));
 add("no-secret-files", "No secret files committed", 15, secretFiles.length === 0, secretFiles.join(", "));
 
 // ------------------------------------------------------------ secrets scan (history)
@@ -108,7 +112,7 @@ await new Promise((resolve) => {
   rl.on("line", (line) => {
     if (line.startsWith("commit ")) return void (commit = line.slice(7));
     if (line.startsWith("+++ ")) return void (file = line.replace(/^\+\+\+ (b\/)?/, ""));
-    if (!line.startsWith("+") || line.startsWith("+++") || skipFile.test(file)) return;
+    if (!line.startsWith("+") || line.startsWith("+++") || skipFile.test(file) || VENDORED.test(file)) return;
     const text = line.slice(1, 2001);
     for (const [kind, re] of patterns) {
       const m = text.match(re);

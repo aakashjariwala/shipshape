@@ -36,3 +36,13 @@ test("masks what it reports", () => {
   const [c] = scanText("4111 1111 1111 1111");
   assert.ok(!c.match.includes("1111 1111 1111"));
 });
+
+test("an email glued to the next word on the page still counts as made-up", () => {
+  assert.deepEqual(scanText("alexr@purdue.exampleLOG OUT"), []);
+  assert.equal(scanText("Contact JANE@GMAIL.COM").length, 1);
+});
+
+test("the end of a phone number next to a place name isn't a street address", () => {
+  assert.deepEqual(scanText("555-555-0110\tUniversity St. Parking Garage"), []);
+  assert.equal(scanText("Ship it to 742 Evergreen Terrace").length, 1);
+});

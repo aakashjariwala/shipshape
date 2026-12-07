@@ -26,12 +26,12 @@ const HEALTH_TERMS = [
 const TERM_RE = new RegExp(`\\b(${HEALTH_TERMS.map((t) => t.replace(/ /g, "\\s+")).join("|")})\\b`, "gi");
 
 const CHECKS = [
-  { kind: "email", re: /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, skip: (m) => SAFE_EMAIL.test(m) },
+  { kind: "email", re: /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.(?:[a-z]{2,}|[A-Z]{2,})/g, skip: (m) => SAFE_EMAIL.test(m) },
   { kind: "phone number", re: /(?<![\d$.,])(?:\+1[-.\s]?)?\(?\b\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}\b(?![\d%])/g, skip: (m) => SAFE_PHONE.test(m) },
   { kind: "card number", re: /\b(?:\d[ -]?){12,18}\d\b/g, skip: (m) => !luhn(m.replace(/\D/g, "")) },
   { kind: "card ending", re: /(?:••|••|\*{2,}|x{3,}|ending in|ends in|last 4:?)\s?\d{4}\b/gi, skip: (m) => FAKE_LAST4.test(m.slice(-4)) },
   { kind: "SSN", re: /\b\d{3}-\d{2}-\d{4}\b/g },
-  { kind: "street address", re: /\b\d{2,6}\s+(?:[NSEW]\.?\s+)?[A-Z][a-z]+(?:\s[A-Z][a-z]+){0,3}\s(?:St|Street|Ave|Avenue|Rd|Road|Blvd|Boulevard|Dr|Drive|Ln|Lane|Ct|Court|Way|Pl|Place|Pkwy|Parkway|Cir|Circle|Ter|Terrace)\b\.?/g },
+  { kind: "street address", re: /(?<![\d-])\b\d{2,6}\s+(?:[NSEW]\.?\s+)?[A-Z][a-z]+(?:\s[A-Z][a-z]+){0,3}\s(?:St|Street|Ave|Avenue|Rd|Road|Blvd|Boulevard|Dr|Drive|Ln|Lane|Ct|Court|Way|Pl|Place|Pkwy|Parkway|Cir|Circle|Ter|Terrace)\b\.?/g },
   { kind: "token", re: /\b(?:sk-[A-Za-z0-9_-]{16,}|sk_live_[A-Za-z0-9]{10,}|ghp_[A-Za-z0-9]{20,}|xox[bp]-[A-Za-z0-9-]{10,}|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,})/g },
   { kind: "health term", re: TERM_RE },
 ];
