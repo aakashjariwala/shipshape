@@ -1,22 +1,46 @@
+<div align="center">
+
 # Shipshape
 
-**A Claude Code skill that makes a repo portfolio-ready.** It runs your app with sample data, captures framed screenshots, a hero image, a social preview card and a demo GIF, writes a README that shows the project off, and checks the repo for secrets before you make it public. Everything lands on a new branch for you to review.
+**A Claude Code skill that makes a repo portfolio-ready.** It runs your app with sample data, captures framed screenshots, a hero image, a social preview card and a demo GIF, writes a README that shows the project off, and checks that nothing personal or secret goes public with it.
 
-> Early v0.1. Built and tested on Next.js apps. Before/after gallery coming.
+[What you get](#what-you-get) · [Install](#install) · [How it works](#how-it-works)
+
+<img src="docs/gallery.jpg" alt="Six repos after a Shipshape run: Listening Hub, Money Hub, Wellness Hub, Life Hub, Common Crumb and a portfolio site, each shown on desktop and phone, with repo scores going from 55–75 to 100" width="100%">
+
+</div>
+
+## Why
+
+Lots of tools write a README with AI, and Claude Code can do that from one prompt. The part that takes real time is the visuals: getting the app running without your real data, taking clean screenshots on desktop and phone, recording a short demo, and making sure the repo is safe to make public. Shipshape does that part.
+
+I built it for my own repos, where all my best work was private and half of it had no README. The gallery above is the first batch, done over two evenings, every PR reviewed and merged.
+
+| Repo | Before | After |
+|---|---|---|
+| Listening Hub (Spotify stats) | 19-line text README · score 57 | screenshots, demo GIF, diagram · **100** |
+| Money Hub (personal finance) | no README · score 55 | sample mode with a year of made-up money · **100** |
+| Wellness Hub (health and workouts) | 29-line text README · score 70 | sample mode, real health export untracked · **100** |
+| Life Hub (to-dos from Obsidian) | no README · score 55 | sample mode with made-up tasks · **100** |
+| Common Crumb (bakery pre-orders) | text-only README · score 75 | demo-data script for storefront and admin · **100** |
+| Portfolio site | `create-next-app` boilerplate · score 70 | real README, Next.js security update · **100** |
 
 ## What you get
 
-- **Real screenshots, not mockups.** Playwright drives your app (desktop and phone, dark mode), then puts each shot in a browser or phone frame on a clean gradient.
-- **A demo GIF** of the main flow, plus an MP4 for LinkedIn or X.
-- **A social preview card** (1280×640) for when the repo link is shared.
-- **A README** with a pitch, features with screenshots, a Mermaid architecture diagram, setup steps and an env var table, all checked against the code.
+- **Real screenshots, not mockups.** Playwright drives your app on desktop and phone, then puts each shot in a browser or phone frame on a clean gradient. Plus a hero image with both.
+- **A demo GIF** of the main flow, and an MP4 for LinkedIn or X.
+- **A social preview card** (1280×640) for when the repo link gets shared.
+- **A README** with a pitch, features next to their screenshots, a Mermaid architecture diagram, setup steps and an env var table, each claim checked against the code.
 - **A repo score (0–100)** before and after: README, GitHub metadata, `.gitignore`, `.env.example`, license, and a secrets scan of the **full git history**.
+- **A sample mode, if your app needs one.** Apps that read from a database can't be screenshotted honestly without showing real rows. Shipshape adds a mode that only turns on in local dev with no database keys, swaps the Supabase client for an in-memory one full of made-up data, and skips the login. It never turns on in production.
+- **Refresh later.** When the app changes, ask Claude Code to refresh the screenshots. It retakes them with the same setup and leaves your README text alone.
 
 ## Safe by default
 
-- Runs your app in sample-data mode and refuses to screenshot a server it didn't start.
-- Never pushes to your default branch, changes visibility or edits GitHub settings. It suggests the `gh` commands instead.
-- Shows only secret previews, never full keys.
+- **Never your real data.** It runs the app in sample mode, and refuses to screenshot a server it didn't start.
+- **Every screenshot is scanned.** The text on each page and each demo step is checked for emails, phone numbers, card numbers and endings, street addresses, ID numbers, API tokens and health terms (medications, substances, diagnoses). Anything it finds has to be fixed before the images are used. Fictional values (`example.com`, `555` numbers) pass.
+- **You stay in charge of GitHub.** It works on a new branch, never pushes to your default branch, never changes visibility, and asks before pushing or opening a PR.
+- **Secrets stay hidden.** The history scan shows previews only, never full keys.
 
 ## Install
 
@@ -38,15 +62,36 @@ Needs Node 20+, and `ffmpeg` for the GIF (`brew install ffmpeg`). Playwright ins
 
 ## Use
 
-In any repo, ask Claude Code: `/shipshape` (or "make this repo portfolio-ready").
+In any repo, ask Claude Code: `/shipshape`, or "make this repo portfolio-ready". Later: "refresh the README screenshots".
 
 The scripts also work on their own:
 
 ```bash
-node skills/shipshape/scripts/check.mjs path/to/repo        # score + secrets scan, JSON
-node skills/shipshape/scripts/capture.mjs .shipshape/capture.json   # screenshots + GIF
+node skills/shipshape/scripts/check.mjs path/to/repo                    # score + secrets scan, JSON
+node skills/shipshape/scripts/capture.mjs .shipshape/capture.json       # screenshots, GIF, privacy scan
+node skills/shipshape/scripts/capture.mjs .shipshape/capture.json --only=home --no-demo   # retake one page
 ```
+
+## How it works
+
+```mermaid
+flowchart LR
+  skill["SKILL.md<br/>(the steps Claude follows)"] --> check["check.mjs<br/>score + history scan"]
+  skill --> cfg[".shipshape/capture.json<br/>pages, demo flow, env"]
+  cfg --> capture["capture.mjs<br/>Playwright + ffmpeg"]
+  capture --> privacy["privacy.mjs<br/>scan every page"]
+  capture --> out["docs/readme/<br/>frames, hero, GIF, social card"]
+  skill --> readme["README.md<br/>on a new branch"]
+```
+
+- **`SKILL.md`** is the playbook: check the repo, understand the project, plan the capture, capture and look at every image, write the README, fix the cheap stuff, deliver on a branch.
+- **`check.mjs`** scores the repo and scans the full git history for secrets (Anthropic, OpenAI, Stripe, AWS, GitHub, Supabase service-role keys and more). Read-only.
+- **`capture.mjs`** starts your app on a free port with env overrides that force sample data, screenshots each page on desktop (1440 wide, 2x) and phone (3x), hides dev overlays, frames everything, records the demo and makes the GIF and MP4.
+- **`privacy.mjs`** is the screenshot scan, with tests (`npm test` in `skills/shipshape`).
+- **`templates/sample-mode/`** holds the in-memory Supabase client and the data skeleton the sample-mode recipe starts from.
+
+Built and tested on Next.js apps (App Router, Supabase, Vercel or Cloudflare). CLIs and libraries get a README with real usage output instead of screenshots.
 
 ## License
 
-MIT
+[MIT](LICENSE)
