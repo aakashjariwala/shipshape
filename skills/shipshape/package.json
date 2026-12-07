@@ -1,0 +1,9 @@
+{
+  "name": "shipshape-scripts",
+  "private": true,
+  "type": "module",
+  "description": "Scripts used by the shipshape skill",
+  "dependencies": {
+    "playwright": "^1.58.0"
+  }
+}

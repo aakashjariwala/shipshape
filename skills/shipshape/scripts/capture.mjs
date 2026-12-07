@@ -1,0 +1,398 @@
+#!/usr/bin/env node
+// Captures README visuals for a web app: raw screenshots, framed screenshots,
+// a hero image, a GitHub social preview card and a demo GIF/MP4.
+//
+//   node capture.mjs <path/to/.shipshape/capture.json>
+//
+// Paths in the config are relative to the repo root (the folder that holds .shipshape/).
+
+import { chromium, devices } from "playwright";
+import { spawn, execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import net from "node:net";
+
+const configPath = path.resolve(process.argv[2] ?? ".shipshape/capture.json");
+if (!fs.existsSync(configPath)) fail(`No config at ${configPath}`);
+const cfg = JSON.parse(fs.readFileSync(configPath, "utf8"));
+const repoRoot = path.resolve(path.dirname(configPath), "..");
+const outDir = path.resolve(repoRoot, cfg.outDir ?? "docs/readme");
+const workDir = path.resolve(repoRoot, ".shipshape");
+const rawDir = path.join(workDir, "raw");
+fs.mkdirSync(outDir, { recursive: true });
+// Start each run with an empty raw/ so pages removed from the config don't get framed again.
+if (!cfg.keepRaw) fs.rmSync(rawDir, { recursive: true, force: true });
+fs.mkdirSync(rawDir, { recursive: true });
+
+const baseUrl = (cfg.baseUrl ?? `http://127.0.0.1:${cfg.start?.port ?? 3000}`).replace(/\/$/, "");
+const colorScheme = cfg.colorScheme ?? "dark";
+const theme = {
+  background:
+    "radial-gradient(1200px 600px at 10% -10%, rgba(124,92,255,.45), transparent 60%)," +
+    "radial-gradient(1000px 700px at 110% 110%, rgba(0,200,180,.30), transparent 60%), #09090b",
+  displayUrl: cfg.displayUrl ?? new URL(baseUrl).host,
+  ...cfg.theme,
+};
+const result = { outDir: rel(outDir), files: [], warnings: [] };
+
+// Elements hidden in every screenshot and recording: dev overlays plus anything
+// listed in cfg.hide (sample-data banners, cookie notices).
+const hideCss = ["nextjs-portal", "#__next-build-watcher", "vite-error-overlay", ...(cfg.hide ?? [])]
+  .map((sel) => `${sel}{display:none!important}`)
+  .join("\n");
+async function prepareContext(ctx) {
+  await ctx.addInitScript((css) => {
+    const add = () => {
+      const st = document.createElement("style");
+      st.textContent = css;
+      document.documentElement.appendChild(st);
+    };
+    if (document.documentElement) add();
+    else document.addEventListener("DOMContentLoaded", add);
+  }, hideCss);
+  return ctx;
+}
+
+
+// ---------------------------------------------------------------- server
+
+async function startServer(start) {
+  if (!start) return null;
+  const port = start.port;
+  if (await portInUse(port)) {
+    fail(
+      `Port ${port} is already in use. Something else is running there (maybe the real app with real data). ` +
+        `Pick a free port in capture.json.`,
+    );
+  }
+  const env = { ...process.env, ...start.env, PORT: String(port), BROWSER: "none" };
+  const child = spawn(start.command, {
+    cwd: path.resolve(repoRoot, start.cwd ?? "."),
+    env,
+    shell: true,
+    detached: true,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let log = "";
+  child.stdout.on("data", (d) => (log += d));
+  child.stderr.on("data", (d) => (log += d));
+  const deadline = Date.now() + (start.timeoutMs ?? 120_000);
+  while (Date.now() < deadline) {
+    if (child.exitCode !== null) fail(`Server exited early:\n${log.slice(-2000)}`);
+    try {
+      await fetch(baseUrl, { redirect: "manual" });
+      fs.writeFileSync(path.join(workDir, "server.log"), log);
+      return child;
+    } catch {
+      await sleep(500);
+    }
+  }
+  stopServer(child);
+  fail(`Server did not answer at ${baseUrl} in time:\n${log.slice(-2000)}`);
+}
+
+function stopServer(child) {
+  if (!child || child.exitCode !== null) return;
+  try {
+    process.kill(-child.pid, "SIGTERM");
+  } catch {}
+}
+
+function portInUse(port) {
+  return new Promise((resolve) => {
+    const s = net.connect({ port, host: "127.0.0.1" });
+    s.once("connect", () => (s.destroy(), resolve(true)));
+    s.once("error", () => resolve(false));
+  });
+}
+
+// ---------------------------------------------------------------- screenshots
+
+async function capturePages(browser) {
+  const desktop = await prepareContext(await browser.newContext({
+    viewport: cfg.desktopViewport ?? { width: 1440, height: 900 },
+    deviceScaleFactor: 2,
+    colorScheme,
+  }));
+  const mobile = await prepareContext(await browser.newContext({
+    ...devices["iPhone 15 Pro"],
+    // Fill the framed screen exactly: 852pt tall minus the status-bar strip.
+    viewport: { width: 393, height: 797 },
+    deviceScaleFactor: 3,
+    colorScheme,
+  }));
+  for (const p of cfg.pages ?? [{ name: "home", path: "/" }]) {
+    for (const [kind, ctx] of [
+      ["desktop", desktop],
+      ["mobile", mobile],
+    ]) {
+      if (kind === "mobile" && p.mobile === false) continue;
+      if (kind === "desktop" && p.desktop === false) continue;
+      const page = await ctx.newPage();
+      await page.goto(baseUrl + p.path, { waitUntil: "networkidle", timeout: 90_000 });
+      if (p.waitFor) await page.waitForSelector(p.waitFor, { timeout: 30_000 });
+      for (const step of p.before ?? []) await runStep(page, step);
+      await page.waitForTimeout(p.settleMs ?? 1200);
+      await checkForErrors(page, p);
+      const file = path.join(rawDir, `${p.name}-${kind}.png`);
+      await page.screenshot({ path: file, fullPage: Boolean(p.fullPage), animations: "disabled" });
+      await page.close();
+    }
+  }
+  await desktop.close();
+  await mobile.close();
+}
+
+async function checkForErrors(page, p) {
+  const text = (await page.innerText("body").catch(() => "")) ?? "";
+  const bad = [
+    "Application error",
+    "Unhandled Runtime Error",
+    "This page could not be found",
+    "Internal Server Error",
+    "Something went wrong",
+  ].find((s) => text.includes(s));
+  if (bad) result.warnings.push(`${p.name} (${p.path}) shows "${bad}". Check the screenshot.`);
+}
+
+// ---------------------------------------------------------------- framing
+
+async function frameImages(browser) {
+  const ctx = await browser.newContext({ deviceScaleFactor: 2, viewport: { width: 1400, height: 1000 } });
+  const page = await ctx.newPage();
+  const pages = cfg.pages ?? [{ name: "home", path: "/" }];
+
+  for (const p of pages) {
+    const d = path.join(rawDir, `${p.name}-desktop.png`);
+    const m = path.join(rawDir, `${p.name}-mobile.png`);
+    if (fs.existsSync(d)) await renderTo(page, browserFrameHtml(d, p.path), path.join(outDir, `${p.name}.png`));
+    if (fs.existsSync(m)) await renderTo(page, phoneFrameHtml(m), path.join(outDir, `${p.name}-mobile.png`));
+  }
+
+  const heroName = cfg.hero ?? pages[0].name;
+  const hd = path.join(rawDir, `${heroName}-desktop.png`);
+  const hm = path.join(rawDir, `${heroName}-mobile.png`);
+  if (fs.existsSync(hd)) {
+    await renderTo(page, heroHtml(hd, fs.existsSync(hm) ? hm : null), path.join(outDir, "hero.png"));
+    if (cfg.social !== false) {
+      const social = await browser.newContext({ deviceScaleFactor: 1, viewport: { width: 1280, height: 640 } });
+      const sp = await social.newPage();
+      await renderTo(sp, socialHtml(hd), path.join(outDir, "social-preview.jpg"), { type: "jpeg", quality: 88 });
+      await social.close();
+    }
+  }
+  await ctx.close();
+}
+
+async function renderTo(page, html, file, opts = {}) {
+  await page.setContent(html, { waitUntil: "load" });
+  // Color each status-bar strip like the top row of its screenshot.
+  await page.evaluate(() => {
+    for (const screen of document.querySelectorAll(".screen")) {
+      const img = screen.querySelector("img");
+      const c = document.createElement("canvas");
+      c.width = img.naturalWidth;
+      c.height = 4;
+      const ctx = c.getContext("2d");
+      ctx.drawImage(img, 0, 0);
+      const [r, g, b] = ctx.getImageData(2, 1, 1, 1).data;
+      screen.style.background = `rgb(${r},${g},${b})`;
+    }
+  });
+  await page.locator("#stage").screenshot({ path: file, ...opts });
+  result.files.push(rel(file));
+}
+
+const dataUri = (file) => `data:image/png;base64,${fs.readFileSync(file).toString("base64")}`;
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+const baseCss = `
+  *{box-sizing:border-box;margin:0}
+  body{background:transparent;font-family:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",sans-serif}
+  #stage{display:inline-block;background:${theme.background};padding:56px}
+  .win{border-radius:14px;overflow:hidden;background:#18181b;
+       box-shadow:0 0 0 1px rgba(255,255,255,.08),0 30px 80px rgba(0,0,0,.55)}
+  .bar{height:40px;display:flex;align-items:center;gap:8px;padding:0 14px;background:#1f1f23;
+       border-bottom:1px solid rgba(255,255,255,.06)}
+  .dot{width:12px;height:12px;border-radius:50%}
+  .url{margin-left:18px;flex:1;max-width:420px;height:24px;border-radius:7px;background:#2a2a2f;
+       color:#a1a1aa;font-size:12px;display:flex;align-items:center;padding:0 12px}
+  .win img{display:block}
+  .phone{border-radius:54px;padding:12px;background:#0b0b0d;
+         box-shadow:0 0 0 2px #2b2b30,0 30px 80px rgba(0,0,0,.6);position:relative}
+  .screen{border-radius:42px;overflow:hidden;background:#000;display:flex;flex-direction:column}
+  .screen .sb{flex:none}
+  .screen img{display:block}
+  .island{position:absolute;top:24px;left:50%;transform:translateX(-50%);width:110px;height:32px;
+          border-radius:20px;background:#000}
+`;
+
+function browserFrameHtml(file, urlPath, width = 1100) {
+  return `<style>${baseCss}</style><div id="stage">
+    <div class="win" style="width:${width}px">
+      <div class="bar"><span class="dot" style="background:#ff5f57"></span><span class="dot" style="background:#febc2e"></span>
+        <span class="dot" style="background:#28c840"></span><span class="url">${esc(theme.displayUrl)}${esc(urlPath === "/" ? "" : urlPath)}</span></div>
+      <img src="${dataUri(file)}" style="width:${width}px">
+    </div></div>`;
+}
+
+// A phone screen: a status-bar strip (colored like the top of the page) above the
+// screenshot, cropped to an iPhone's 19.5:9 shape.
+function phoneScreen(file, width) {
+  const h = Math.round(width * (852 / 393));
+  const sb = Math.round(width * 0.14);
+  return `<div class="screen" style="width:${width}px;height:${h}px"><div class="sb" style="height:${sb}px"></div>
+    <img src="${dataUri(file)}" style="width:${width}px"></div>`;
+}
+
+function phoneFrameHtml(file, width = 300) {
+  return `<style>${baseCss}</style><div id="stage" style="padding:56px 80px">
+    <div class="phone" style="width:${width + 24}px"><div class="island"></div>${phoneScreen(file, width)}</div></div>`;
+}
+
+function heroHtml(desktop, mobile) {
+  const phone = mobile
+    ? `<div class="phone" style="width:254px;position:absolute;right:40px;bottom:40px"><div class="island" style="width:90px;height:26px;top:22px"></div>
+         ${phoneScreen(mobile, 230)}</div>`
+    : "";
+  return `<style>${baseCss}</style><div id="stage" style="position:relative;padding:56px ${mobile ? 150 : 56}px 56px 56px">
+    <div class="win" style="width:1100px">
+      <div class="bar"><span class="dot" style="background:#ff5f57"></span><span class="dot" style="background:#febc2e"></span>
+        <span class="dot" style="background:#28c840"></span><span class="url">${esc(theme.displayUrl)}</span></div>
+      <img src="${dataUri(desktop)}" style="width:1100px"></div>${phone}</div>`;
+}
+
+function socialHtml(desktop) {
+  const s = cfg.social ?? {};
+  return `<style>${baseCss}
+    #stage{width:1280px;height:640px;padding:0;position:relative;overflow:hidden}
+    .txt{position:absolute;left:72px;top:0;bottom:0;width:470px;display:flex;flex-direction:column;justify-content:center;color:#fafafa}
+    h1{font-size:64px;line-height:1.02;letter-spacing:-.03em;font-weight:750}
+    p{margin-top:20px;font-size:26px;line-height:1.35;color:#a1a1aa}
+    .tags{margin-top:28px;display:flex;flex-wrap:wrap;gap:8px}
+    .tag{font-size:16px;color:#d4d4d8;border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:6px 12px}
+    .shot{position:absolute;left:600px;top:90px;width:900px}
+  </style><div id="stage">
+    <div class="txt"><h1>${esc(s.title ?? cfg.name ?? "")}</h1><p>${esc(s.tagline ?? "")}</p>
+      <div class="tags">${(s.tags ?? []).map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</div></div>
+    <div class="win shot"><div class="bar"><span class="dot" style="background:#ff5f57"></span><span class="dot" style="background:#febc2e"></span>
+      <span class="dot" style="background:#28c840"></span></div><img src="${dataUri(desktop)}" style="width:900px"></div>
+  </div>`;
+}
+
+// ---------------------------------------------------------------- demo recording
+
+async function recordDemo(browser) {
+  const size = cfg.demoViewport ?? { width: 1280, height: 800 };
+  const videoDir = path.join(workDir, "video");
+  fs.rmSync(videoDir, { recursive: true, force: true });
+  const ctx = await prepareContext(await browser.newContext({ viewport: size, colorScheme, recordVideo: { dir: videoDir, size } }));
+  const page = await ctx.newPage();
+  const t0 = Date.now();
+  let startAt = null;
+  for (const step of cfg.flow) {
+    await runStep(page, step);
+    if (startAt === null && step.goto) {
+      await page.waitForTimeout(400);
+      startAt = (Date.now() - t0) / 1000;
+    }
+  }
+  await page.waitForTimeout(800);
+  const video = page.video();
+  await ctx.close();
+  const webm = await video.path();
+
+  const ffmpeg = findFfmpeg();
+  if (!ffmpeg) {
+    result.warnings.push("ffmpeg not found, so no GIF/MP4 was made. Install it (brew install ffmpeg) and run again.");
+    return;
+  }
+  const ss = String(startAt ?? 0);
+  const width = cfg.gifWidth ?? 800;
+  const fps = cfg.gifFps ?? 10;
+  const gif = path.join(outDir, "demo.gif");
+  const mp4 = path.join(workDir, "demo.mp4");
+  execFileSync(ffmpeg, ["-y", "-loglevel", "error", "-ss", ss, "-i", webm,
+    "-vf", `fps=${fps},scale=${width}:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle`,
+    "-loop", "0", gif]);
+  execFileSync(ffmpeg, ["-y", "-loglevel", "error", "-ss", ss, "-i", webm,
+    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20", "-movflags", "+faststart", mp4]);
+  result.files.push(rel(gif));
+  result.demoMp4 = rel(mp4);
+  const mb = fs.statSync(gif).size / 1e6;
+  result.gifMB = Number(mb.toFixed(1));
+  if (mb > 5) result.warnings.push(`demo.gif is ${mb.toFixed(1)} MB. Shorten the flow or lower gifWidth/gifFps.`);
+}
+
+async function runStep(page, s) {
+  if (s.goto) await page.goto(baseUrl + s.goto, { waitUntil: "networkidle", timeout: 90_000 });
+  else if (s.wait) await page.waitForTimeout(s.wait);
+  else if (s.click) await page.locator(s.click).first().click();
+  else if (s.hover) await page.locator(s.hover).first().hover();
+  else if (s.type) await page.locator(s.type[0]).first().pressSequentially(s.type[1], { delay: 60 });
+  else if (s.press) await page.keyboard.press(s.press);
+  else if (s.scroll !== undefined) await smoothScroll(page, s.scroll, s.duration ?? 1200);
+  else if (s.scrollTo) {
+    // Put the element near the top of the view (offset = px of space above it).
+    await page.locator(s.scrollTo).first().evaluate((el, offset) => {
+      window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - offset, behavior: "instant" });
+    }, s.offset ?? 80);
+  }
+  if (s.after) await page.waitForTimeout(s.after);
+}
+
+async function smoothScroll(page, dy, ms) {
+  const steps = Math.max(1, Math.round(ms / 16));
+  await page.mouse.move(640, 400);
+  for (let i = 0; i < steps; i++) {
+    await page.mouse.wheel(0, dy / steps);
+    await page.waitForTimeout(16);
+  }
+}
+
+function findFfmpeg() {
+  for (const c of ["ffmpeg", "/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg"]) {
+    try {
+      execFileSync(c, ["-version"], { stdio: "ignore" });
+      return c;
+    } catch {}
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------- utils
+
+function rel(p) {
+  return path.relative(repoRoot, p);
+}
+function sleep(ms) {
+  return new Promise((r) => setTimeout(r, ms));
+}
+function fail(msg) {
+  console.error(`shipshape capture: ${msg}`);
+  process.exit(1);
+}
+
+// ---------------------------------------------------------------- run
+
+async function main() {
+  let server;
+  try {
+    server = await startServer(cfg.start);
+    const browser = await chromium.launch();
+    try {
+      await capturePages(browser);
+      await frameImages(browser);
+      if (cfg.flow?.length) await recordDemo(browser);
+    } finally {
+      await browser.close();
+    }
+  } finally {
+    stopServer(server);
+  }
+
+  fs.writeFileSync(path.join(workDir, "capture-result.json"), JSON.stringify(result, null, 2));
+  console.log(JSON.stringify(result, null, 2));
+}
+
+await main();

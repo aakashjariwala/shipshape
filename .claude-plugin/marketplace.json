@@ -1,0 +1,11 @@
+{
+  "name": "shipshape",
+  "owner": { "name": "Aakash Jariwala" },
+  "plugins": [
+    {
+      "name": "shipshape",
+      "source": "./",
+      "description": "Make any repo portfolio-ready: real screenshots, a demo GIF, a polished README and a repo health check."
+    }
+  ]
+}
