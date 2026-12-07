@@ -97,7 +97,7 @@ On the same branch, fix what's safe and obviously right: add `.shipshape/` and m
    - secrets or personal data found (file, commit, what to do: rotate the key first, then clean history with `git filter-repo` only if the repo is going public)
    - the GitHub settings to apply, as ready-to-run commands, e.g.
      `gh repo edit --description "…" --homepage "https://…" --add-topic nextjs --add-topic supabase`
-     and that the social preview image has to be uploaded by hand (Settings → General → Social preview → `docs/readme/social-preview.jpg`)
+     and that the social preview image has to be uploaded by hand (Settings → General → Social preview → `docs/readme/social-preview.jpg`). GitHub only shows that setting on public repos; for a private repo, say it's for when they go public (the check lists it under `later`)
    - where the demo MP4 is, for posting
 4. Ask whether to push the branch and open a draft PR. On a yes: `git push -u origin HEAD` then `gh pr create --draft --fill`, using a PR body that shows the hero image and the before/after score.
 

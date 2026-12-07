@@ -29,6 +29,7 @@ if (sh("git", ["rev-parse", "--is-inside-work-tree"])?.trim() !== "true") {
 
 const tracked = (sh("git", ["ls-files"]) ?? "").split("\n").filter(Boolean);
 const checks = [];
+const later = []; // not scored: things that only apply once the repo is public
 const add = (id, label, weight, pass, detail = "") => checks.push({ id, label, weight, pass: Boolean(pass), detail });
 
 // ------------------------------------------------------------ README
@@ -52,7 +53,9 @@ if (gh) {
   add("gh-description", "GitHub description set", 5, gh.description?.trim());
   add("gh-topics", "3+ GitHub topics", 5, topics.length >= 3, topics.join(", "));
   add("gh-homepage", "Live link in the repo's About box", 5, gh.homepageUrl?.trim(), gh.homepageUrl ?? "");
-  add("gh-social", "Custom social preview image", 5, gh.usesCustomOpenGraphImage);
+  // GitHub only offers the social preview upload on public repos.
+  if (gh.visibility === "PUBLIC") add("gh-social", "Custom social preview image", 5, gh.usesCustomOpenGraphImage);
+  else if (!gh.usesCustomOpenGraphImage) later.push("Upload a social preview image (Settings → General) once the repo is public; GitHub hides that setting on private repos");
 }
 
 // ------------------------------------------------------------ hygiene
@@ -153,6 +156,7 @@ console.log(
       score,
       safeToPublish,
       checks,
+      later,
       secrets,
       personalDataHints: { emailsInFiles: personal, largeDataFiles: bigData },
     },
