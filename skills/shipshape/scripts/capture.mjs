@@ -2,7 +2,11 @@
 // Captures README visuals for a web app: raw screenshots, framed screenshots,
 // a hero image, a GitHub social preview card and a demo GIF/MP4.
 //
-//   node capture.mjs <path/to/.shipshape/capture.json>
+//   node capture.mjs <path/to/.shipshape/capture.json> [--only=home,stats] [--no-demo]
+//
+// --only     retake just these pages (others keep their last screenshots); hero and social card are
+//            remade only if the hero page is in the list
+// --no-demo  skip the demo GIF/MP4
 //
 // Paths in the config are relative to the repo root (the folder that holds .shipshape/).
 
@@ -11,8 +15,13 @@ import { spawn, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import net from "node:net";
+import { scanText } from "./privacy.mjs";
 
-const configPath = path.resolve(process.argv[2] ?? ".shipshape/capture.json");
+const args = process.argv.slice(2);
+const flag = (name) => args.find((a) => a === `--${name}` || a.startsWith(`--${name}=`));
+const only = flag("only")?.split("=")[1]?.split(",").map((s) => s.trim()).filter(Boolean) ?? null;
+const noDemo = Boolean(flag("no-demo"));
+const configPath = path.resolve(args.find((a) => !a.startsWith("--")) ?? ".shipshape/capture.json");
 if (!fs.existsSync(configPath)) fail(`No config at ${configPath}`);
 const cfg = JSON.parse(fs.readFileSync(configPath, "utf8"));
 const repoRoot = path.resolve(path.dirname(configPath), "..");
@@ -21,7 +30,7 @@ const workDir = path.resolve(repoRoot, ".shipshape");
 const rawDir = path.join(workDir, "raw");
 fs.mkdirSync(outDir, { recursive: true });
 // Start each run with an empty raw/ so pages removed from the config don't get framed again.
-if (!cfg.keepRaw) fs.rmSync(rawDir, { recursive: true, force: true });
+if (!cfg.keepRaw && !only) fs.rmSync(rawDir, { recursive: true, force: true });
 fs.mkdirSync(rawDir, { recursive: true });
 
 const baseUrl = (cfg.baseUrl ?? `http://127.0.0.1:${cfg.start?.port ?? 3000}`).replace(/\/$/, "");
@@ -33,7 +42,10 @@ const theme = {
   displayUrl: cfg.displayUrl ?? new URL(baseUrl).host,
   ...cfg.theme,
 };
-const result = { outDir: rel(outDir), files: [], warnings: [] };
+const result = { outDir: rel(outDir), files: [], warnings: [], privacy: [] };
+const allPages = cfg.pages ?? [{ name: "home", path: "/" }];
+const pagesToTake = only ? allPages.filter((p) => only.includes(p.name)) : allPages;
+if (only && pagesToTake.length !== only.length) fail(`--only names a page that isn't in the config: ${only.filter((n) => !allPages.some((p) => p.name === n)).join(", ")}`);
 
 // Elements hidden in every screenshot and recording: dev overlays plus anything
 // listed in cfg.hide (sample-data banners, cookie notices).
@@ -127,7 +139,7 @@ async function capturePages(browser) {
     deviceScaleFactor: 3,
     colorScheme,
   }));
-  for (const p of cfg.pages ?? [{ name: "home", path: "/" }]) {
+  for (const p of pagesToTake) {
     for (const [kind, ctx] of [
       ["desktop", desktop],
       ["mobile", mobile],
@@ -140,6 +152,7 @@ async function capturePages(browser) {
       for (const step of p.before ?? []) await runStep(page, step);
       await page.waitForTimeout(p.settleMs ?? 1200);
       await checkForErrors(page, p);
+      await scanPage(page, `${p.name} (${kind})`);
       const file = path.join(rawDir, `${p.name}-${kind}.png`);
       await page.screenshot({ path: file, fullPage: Boolean(p.fullPage), animations: "disabled" });
       await page.close();
@@ -161,14 +174,22 @@ async function checkForErrors(page, p) {
   if (bad) result.warnings.push(`${p.name} (${p.path}) shows "${bad}". Check the screenshot.`);
 }
 
+/** Personal data in what the page shows (see privacy.mjs). cfg.privacy.allow lists text that's fine to show. */
+async function scanPage(page, where) {
+  const text = (await page.innerText("body").catch(() => "")) ?? "";
+  for (const f of scanText(text, cfg.privacy?.allow ?? [])) {
+    if (!result.privacy.some((x) => x.kind === f.kind && x.match === f.match)) result.privacy.push({ where, ...f });
+  }
+}
+
 // ---------------------------------------------------------------- framing
 
 async function frameImages(browser) {
   const ctx = await browser.newContext({ deviceScaleFactor: 2, viewport: { width: 1400, height: 1000 } });
   const page = await ctx.newPage();
-  const pages = cfg.pages ?? [{ name: "home", path: "/" }];
+  const pages = allPages;
 
-  for (const p of pages) {
+  for (const p of pagesToTake) {
     const d = path.join(rawDir, `${p.name}-desktop.png`);
     const m = path.join(rawDir, `${p.name}-mobile.png`);
     if (fs.existsSync(d)) await renderTo(page, browserFrameHtml(d, p.path), path.join(outDir, `${p.name}.png`));
@@ -176,6 +197,7 @@ async function frameImages(browser) {
   }
 
   const heroName = cfg.hero ?? pages[0].name;
+  if (only && !only.includes(heroName)) return ctx.close();
   const hd = path.join(rawDir, `${heroName}-desktop.png`);
   const hm = path.join(rawDir, `${heroName}-mobile.png`);
   if (fs.existsSync(hd)) {
@@ -296,8 +318,9 @@ async function recordDemo(browser) {
   const page = await ctx.newPage();
   const t0 = Date.now();
   let startAt = null;
-  for (const step of cfg.flow) {
+  for (const [i, step] of cfg.flow.entries()) {
     await runStep(page, step);
+    if (step.goto || step.click || step.if) await scanPage(page, `demo step ${i + 1}`);
     if (startAt === null && step.goto) {
       await page.waitForTimeout(400);
       startAt = (Date.now() - t0) / 1000;
@@ -395,7 +418,7 @@ async function main() {
     try {
       await capturePages(browser);
       await frameImages(browser);
-      if (cfg.flow?.length) await recordDemo(browser);
+      if (cfg.flow?.length && !noDemo) await recordDemo(browser);
     } finally {
       await browser.close();
     }
@@ -403,6 +426,8 @@ async function main() {
     stopServer(server);
   }
 
+  if (result.privacy.length)
+    result.warnings.push(`Possible personal data on screen (${result.privacy.length}): see "privacy". Swap in sample data, hide it, or drop the page before using these images.`);
   fs.writeFileSync(path.join(workDir, "capture-result.json"), JSON.stringify(result, null, 2));
   console.log(JSON.stringify(result, null, 2));
 }

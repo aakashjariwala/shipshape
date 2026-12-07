@@ -5,5 +5,8 @@
   "description": "Scripts used by the shipshape skill",
   "dependencies": {
     "playwright": "^1.58.0"
+  },
+  "scripts": {
+    "test": "node --test scripts/*.test.mjs"
   }
 }

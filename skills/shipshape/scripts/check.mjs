@@ -43,7 +43,7 @@ add("readme", "Has a README", 5, readme.length > 0);
 add("readme-real", "README isn't framework boilerplate", 5, readme.length > 0 && !boilerplate, boilerplate ? "Still the create-*-app template" : "");
 add("readme-depth", "README explains the project (30+ lines)", 5, readmeLines >= 30, `${readmeLines} non-empty lines`);
 add("readme-visuals", "README shows screenshots or a demo GIF", 10, /!\[[^\]]*\]\([^)]+\.(png|jpe?g|gif|webp|svg)\)|<img\s/i.test(readme));
-add("readme-run", "README says how to run it", 5, /```(bash|sh|shell|console)?\s*\n[^`]*(npm|pnpm|yarn|bun|pip|cargo|go|make|docker)\b/i.test(readme) || /`(npm|pnpm|yarn|bun) (run )?(dev|start|install)`/.test(readme));
+add("readme-run", "README says how to run it", 5, /```(bash|sh|shell|console)?\s*\n[^`]*(npm|npx|pnpm|yarn|bun|node|deno|pip|uv|python3?|cargo|go|make|docker)\b/i.test(readme) || /`(npm|pnpm|yarn|bun) (run )?(dev|start|install)`/.test(readme));
 
 // ------------------------------------------------------------ GitHub metadata
 const ghRaw = sh("gh", ["repo", "view", "--json", "description,repositoryTopics,homepageUrl,visibility,usesCustomOpenGraphImage,nameWithOwner"]);
@@ -52,14 +52,20 @@ if (gh) {
   const topics = (gh.repositoryTopics ?? []).map((t) => t.name ?? t.topic?.name ?? t);
   add("gh-description", "GitHub description set", 5, gh.description?.trim());
   add("gh-topics", "3+ GitHub topics", 5, topics.length >= 3, topics.join(", "));
-  add("gh-homepage", "Live link in the repo's About box", 5, gh.homepageUrl?.trim(), gh.homepageUrl ?? "");
+  // Only sites and apps have a live link; a CLI, library or skill doesn't need one.
+  const deps = (() => { try { const p = JSON.parse(read("package.json") || "{}"); return Object.keys({ ...p.dependencies, ...p.devDependencies }); } catch { return []; } })();
+  const isWebApp = deps.some((d) => /^(next|vite|react-scripts|astro|nuxt|@sveltejs\/kit|@remix-run\/\w+|gatsby|@angular\/core|vue)$/.test(d)) || exists("index.html");
+  add("gh-homepage", "Live link in the repo's About box", 5, gh.homepageUrl?.trim() || !isWebApp, gh.homepageUrl || (isWebApp ? "" : "not a web app"));
   // GitHub only offers the social preview upload on public repos.
   if (gh.visibility === "PUBLIC") add("gh-social", "Custom social preview image", 5, gh.usesCustomOpenGraphImage);
   else if (!gh.usesCustomOpenGraphImage) later.push("Upload a social preview image (Settings → General) once the repo is public; GitHub hides that setting on private repos");
 }
 
 // ------------------------------------------------------------ hygiene
-const usesEnv = tracked.some((f) => /\.(m?[jt]sx?|py|rb|go)$/.test(f) && !f.includes("node_modules") && /process\.env|os\.environ|getenv|import\.meta\.env/.test(read(f)));
+// Config the app reads from the environment. Standard ones (NODE_ENV, PATH…) and template folders don't count.
+const STD_ENV = /^(NODE_ENV|PATH|HOME|CI|PORT|TZ|PWD|SHELL|USER|TMPDIR|LANG|DEBUG|NEXT_RUNTIME|VERCEL(_\w+)?)$/;
+const envNames = (src) => [...src.matchAll(/process\.env\.([A-Za-z_]\w*)|process\.env\[["']([A-Za-z_]\w*)["']\]|import\.meta\.env\.([A-Za-z_]\w*)|os\.environ(?:\.get)?\(?\[?["']([A-Za-z_]\w*)|getenv\(["']([A-Za-z_]\w*)/g)].map((m) => m.slice(1).find(Boolean));
+const usesEnv = tracked.some((f) => /\.(m?[jt]sx?|py|rb|go)$/.test(f) && !/node_modules|(^|\/)templates?\//.test(f) && envNames(read(f)).some((n) => !STD_ENV.test(n)));
 const envExample = tracked.find((f) => /(^|\/)\.env\.(example|sample|template)$/.test(f));
 add("license", "Has a LICENSE", 5, tracked.some((f) => /^(licen[sc]e|copying)(\.|$)/i.test(f)));
 add("env-example", "Env vars documented in .env.example", 5, !usesEnv || envExample, usesEnv ? (envExample ?? "uses env vars, no example file") : "no env vars used");
