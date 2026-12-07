@@ -90,6 +90,7 @@ const patterns = [
   ["Slack token", /\bxox[abprs]-[A-Za-z0-9-]{10,}/],
   ["Google API key", /\bAIza[0-9A-Za-z_-]{35}\b/],
   ["Private key", /-----BEGIN (RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/],
+  ["Mapbox token", /\b[ps]k\.eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}/],
   ["JWT", /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/],
   ["Hard-coded secret", /\b[A-Z0-9_]*(SECRET|TOKEN|PASSWORD|PRIVATE_KEY|API_KEY)[A-Z0-9_]*\s*[:=]\s*["']?(?!process|import|os\.|\$\{|<|your|xxx|changeme|example)[A-Za-z0-9/+_.-]{16,}/],
 ];
@@ -119,6 +120,9 @@ await new Promise((resolve) => {
       if (!m) continue;
       let label = kind;
       let severity = kind === "Hard-coded secret" ? "possible" : "high";
+      // Public Mapbox tokens (pk.) are meant for browser code, but GitHub's push protection still blocks
+      // a push that adds a file containing one, so they're worth knowing about before delivering.
+      if (kind === "Mapbox token" && m[0].startsWith("pk.")) (label = "Mapbox public token"), (severity = "low");
       if (kind === "JWT") {
         const role = jwtRole(m[0]);
         if (role === "anon") (label = "Supabase anon key"), (severity = "low");
