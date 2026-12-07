@@ -86,7 +86,7 @@ flowchart LR
 
 - **`SKILL.md`** is the playbook: check the repo, understand the project, plan the capture, capture and look at every image, write the README, fix the cheap stuff, deliver on a branch.
 - **`check.mjs`** scores the repo and scans the full git history for secrets (Anthropic, OpenAI, Stripe, AWS, GitHub, Supabase service-role keys and more). Read-only.
-- **`capture.mjs`** starts your app on a free port with env overrides that force sample data, screenshots each page on desktop (1440 wide, 2x) and phone (3x), hides dev overlays, frames everything, records the demo and makes the GIF and MP4.
+- **`capture.mjs`** starts your app on a free port with env overrides that force sample data, screenshots each page on desktop (1440 wide, 2x) and phone (3x), hides dev overlays, frames everything, records the demo at 2x with each frame's real timing, and makes the GIF and MP4.
 - **`privacy.mjs`** is the screenshot scan, with tests (`npm test` in `skills/shipshape`).
 - **`templates/sample-mode/`** holds the in-memory Supabase client and the data skeleton the sample-mode recipe starts from.
 

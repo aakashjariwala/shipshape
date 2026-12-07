@@ -7,6 +7,7 @@
 // --only     retake just these pages (others keep their last screenshots); hero and social card are
 //            remade only if the hero page is in the list
 // --no-demo  skip the demo GIF/MP4
+// --demo-only  just remake the demo GIF/MP4 (screenshots, hero and social card stay as they are)
 //
 // Paths in the config are relative to the repo root (the folder that holds .shipshape/).
 
@@ -21,6 +22,7 @@ const args = process.argv.slice(2);
 const flag = (name) => args.find((a) => a === `--${name}` || a.startsWith(`--${name}=`));
 const only = flag("only")?.split("=")[1]?.split(",").map((s) => s.trim()).filter(Boolean) ?? null;
 const noDemo = Boolean(flag("no-demo"));
+const demoOnly = Boolean(flag("demo-only"));
 const configPath = path.resolve(args.find((a) => !a.startsWith("--")) ?? ".shipshape/capture.json");
 if (!fs.existsSync(configPath)) fail(`No config at ${configPath}`);
 const cfg = JSON.parse(fs.readFileSync(configPath, "utf8"));
@@ -30,7 +32,7 @@ const workDir = path.resolve(repoRoot, ".shipshape");
 const rawDir = path.join(workDir, "raw");
 fs.mkdirSync(outDir, { recursive: true });
 // Start each run with an empty raw/ so pages removed from the config don't get framed again.
-if (!cfg.keepRaw && !only) fs.rmSync(rawDir, { recursive: true, force: true });
+if (!cfg.keepRaw && !only && !demoOnly) fs.rmSync(rawDir, { recursive: true, force: true });
 fs.mkdirSync(rawDir, { recursive: true });
 
 const baseUrl = (cfg.baseUrl ?? `http://127.0.0.1:${cfg.start?.port ?? 3000}`).replace(/\/$/, "");
@@ -311,46 +313,105 @@ function socialHtml(desktop) {
 // ---------------------------------------------------------------- demo recording
 
 async function recordDemo(browser) {
+  // Records with Chrome's screencast at 2x instead of Playwright's recordVideo, which is a low-bitrate
+  // 1x VP8 stream: text came out smeared and motion stuttered. Each frame is saved as it's painted,
+  // with its time, so the GIF plays at the real speed.
   const size = cfg.demoViewport ?? { width: 1280, height: 800 };
-  const videoDir = path.join(workDir, "video");
-  fs.rmSync(videoDir, { recursive: true, force: true });
-  const ctx = await prepareContext(await browser.newContext({ viewport: size, colorScheme, recordVideo: { dir: videoDir, size } }));
+  const scale = cfg.demoScale ?? 2;
+  const framesDir = path.join(workDir, "frames");
+  fs.rmSync(framesDir, { recursive: true, force: true });
+  fs.mkdirSync(framesDir, { recursive: true });
+  // reducedMotion: the app's own prefers-reduced-motion styles stop ambient animation (drifting glows,
+  // shimmer), which otherwise changes every pixel of every frame and balloons the GIF.
+  const reducedMotion = cfg.reducedMotion ? "reduce" : "no-preference";
+  const ctx = await prepareContext(await browser.newContext({ viewport: size, deviceScaleFactor: scale, colorScheme, reducedMotion }));
   const page = await ctx.newPage();
-  const t0 = Date.now();
-  let startAt = null;
+  const cdp = await ctx.newCDPSession(page);
+  const frames = [];
+  const now = () => performance.now() / 1000;
+  cdp.on("Page.screencastFrame", ({ data, sessionId }) => {
+    cdp.send("Page.screencastFrameAck", { sessionId }).catch(() => {});
+    const file = path.join(framesDir, `f${String(frames.length).padStart(5, "0")}.jpg`);
+    fs.writeFileSync(file, Buffer.from(data, "base64"));
+    frames.push({ file, t: now() });
+  });
+  let recording = false;
+  const startRecording = async () => {
+    recording = true;
+    await cdp.send("Page.startScreencast", { format: "jpeg", quality: 92, maxWidth: size.width * scale, maxHeight: size.height * scale, everyNthFrame: 1 });
+  };
   for (const [i, step] of cfg.flow.entries()) {
     await runStep(page, step);
     if (step.goto || step.click || step.if) await scanPage(page, `demo step ${i + 1}`);
-    if (startAt === null && step.goto) {
+    // Start after the first page has loaded, so the demo doesn't open on a blank screen.
+    if (!recording && step.goto) {
       await page.waitForTimeout(400);
-      startAt = (Date.now() - t0) / 1000;
+      await startRecording();
     }
   }
-  await page.waitForTimeout(800);
-  const video = page.video();
+  if (!recording) await startRecording();
+  await page.waitForTimeout(1200);
+  const endAt = now();
+  await cdp.send("Page.stopScreencast").catch(() => {});
   await ctx.close();
-  const webm = await video.path();
+  if (!frames.length) {
+    result.warnings.push("The demo recorded no frames.");
+    return;
+  }
 
   const ffmpeg = findFfmpeg();
   if (!ffmpeg) {
     result.warnings.push("ffmpeg not found, so no GIF/MP4 was made. Install it (brew install ffmpeg) and run again.");
     return;
   }
-  const ss = String(startAt ?? 0);
-  const width = cfg.gifWidth ?? 800;
-  const fps = cfg.gifFps ?? 10;
+  // Frames only arrive when something changes, so give each one its real on-screen time.
+  const list = path.join(framesDir, "frames.txt");
+  const lines = ["ffconcat version 1.0"];
+  frames.forEach((f, i) => {
+    const next = i + 1 < frames.length ? frames[i + 1].t : endAt;
+    lines.push(`file '${path.basename(f.file)}'`, `duration ${Math.max(next - f.t, 0.001).toFixed(4)}`);
+  });
+  lines.push(`file '${path.basename(frames.at(-1).file)}'`);
+  fs.writeFileSync(list, lines.join("\n") + "\n");
+
+  const width = cfg.gifWidth ?? GIF_WIDTH;
+  const fps = cfg.gifFps ?? GIF_FPS;
   const gif = path.join(outDir, "demo.gif");
   const mp4 = path.join(workDir, "demo.mp4");
-  execFileSync(ffmpeg, ["-y", "-loglevel", "error", "-ss", ss, "-i", webm,
-    "-vf", `fps=${fps},scale=${width}:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle`,
-    "-loop", "0", gif]);
-  execFileSync(ffmpeg, ["-y", "-loglevel", "error", "-ss", ss, "-i", webm,
-    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20", "-movflags", "+faststart", mp4]);
+  const input = ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", list];
+  result.gifFps = makeGif(ffmpeg, input, gif, { width, fps });
+  execFileSync(ffmpeg, [...input, "-vf", `fps=30,scale=${size.width * scale}:-2:flags=lanczos`,
+    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-movflags", "+faststart", mp4]);
   result.files.push(rel(gif));
   result.demoMp4 = rel(mp4);
+  result.demoFrames = frames.length;
   const mb = fs.statSync(gif).size / 1e6;
   result.gifMB = Number(mb.toFixed(1));
-  if (mb > 5) result.warnings.push(`demo.gif is ${mb.toFixed(1)} MB. Shorten the flow or lower gifWidth/gifFps.`);
+  if (mb > GIF_MAX_MB) result.warnings.push(`demo.gif is ${mb.toFixed(1)} MB even at ${result.gifFps} fps. Shorten the flow or cut long scrolls.`);
+}
+
+// GIF defaults: wide enough to stay sharp in a README column, smooth enough that scrolling doesn't stutter.
+const GIF_WIDTH = 960;
+const GIF_FPS = 20;
+const GIF_MAX_MB = 8;
+
+/**
+ * Encodes the GIF with one palette for the whole clip and ordered (bayer) dithering: gradients stay
+ * smooth, and since the dither pattern is fixed, still areas don't change between frames. Only the
+ * changed rectangle of each frame is stored, exactly, so old screens never ghost through.
+ * (gifski looked nicer on dark gradients but left faint outlines of earlier screens on light pages.)
+ * If the file comes out too big, drops to 15 then 12 fps before giving up and warning.
+ */
+function makeGif(ffmpeg, input, gif, { width, fps }) {
+  const encode = (f) =>
+    execFileSync(ffmpeg, [...input, "-vf",
+      `fps=${f},scale=${width}:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=full[p];[b][p]paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle`,
+      "-loop", "0", gif]);
+  for (const f of [fps, 15, 12].filter((f, i, all) => f <= fps && all.indexOf(f) === i)) {
+    encode(f);
+    if (fs.statSync(gif).size / 1e6 <= GIF_MAX_MB) return f;
+  }
+  return Math.min(fps, 12);
 }
 
 async function runStep(page, s) {
@@ -419,9 +480,12 @@ async function main() {
     server = await startServer(cfg.start);
     const browser = await chromium.launch();
     try {
-      await capturePages(browser);
-      await frameImages(browser);
+      if (!demoOnly) {
+        await capturePages(browser);
+        await frameImages(browser);
+      }
       if (cfg.flow?.length && !noDemo) await recordDemo(browser);
+      else if (demoOnly) result.warnings.push("--demo-only, but the config has no flow.");
     } finally {
       await browser.close();
     }
