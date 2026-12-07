@@ -14,9 +14,12 @@ Rules for this file:
 - A box or border that looks like a capture artifact is often the app's own card. Check the live page before "fixing" it.
 - Old Java projects often build with Maven or Gradle wrappers that no longer run on a current JDK. Try `javac` on the sources directly before upgrading the build.
 - A course or hackathon repo usually has teammates. Credit everyone in the README and say which part the user built; ask if `git log` doesn't make it clear.
+- GitHub's push protection blocks a push when a commit adds a file that contains a token, even a public one the commit didn't touch. Don't ask the user to bypass it: move the value to an env var in a new commit, reorder it before the commits that touch that file, then check that no pushed commit's files still contain it.
+- On macOS, `/usr/bin/java` is a stub that can hang a Maven build. Set `JAVA_HOME` to a real JDK (e.g. Homebrew's `openjdk@17`) for every Java command, not just the server start.
 
 ## Promoted (kept short, for history)
 
+- 2026-12-07: `check.mjs` missed a Mapbox token that GitHub then blocked. It now reports Mapbox tokens (public ones as low).
 - 2026-12-07: a demo flow broke when a button's text changed. `SKILL.md` step 3 now says to click by `href`, id or `data-*`.
 - 2026-12-07: `--demo-only` deleted `.shipshape/raw/`. Fixed in `capture.mjs`.
 - 2026-12-07: choppy, soft GIFs. Recording moved to Chrome's screencast at 2x with real frame timing; GIF defaults are now 960px and 20 fps.
