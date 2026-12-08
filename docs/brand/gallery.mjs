@@ -1,12 +1,12 @@
 // Builds docs/gallery.jpg (the README image) and, with --social, docs/social-preview.jpg
 // (1280x640, under GitHub's 1 MB limit). Reads each repo's docs/readme/hero.png from
-// CODE_DIR (default ~/Code). Run from the repo root: node docs/brand/gallery.mjs [--social]
+// the folder that holds them (default ~/Code). Run: node docs/brand/gallery.mjs [--social] [--code=<folder>]
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 const { chromium } = await import(new URL("../../skills/shipshape/node_modules/playwright/index.mjs", import.meta.url));
 
-const code = process.env.CODE_DIR || path.join(os.homedir(), "Code");
+const code = process.argv.find((a) => a.startsWith("--code="))?.slice(7) || path.join(os.homedir(), "Code");
 const social = process.argv.includes("--social");
 const out = new URL(social ? "../social-preview.jpg" : "../gallery.jpg", import.meta.url).pathname;
 const png = (f) => `data:image/png;base64,${fs.readFileSync(f).toString("base64")}`;
