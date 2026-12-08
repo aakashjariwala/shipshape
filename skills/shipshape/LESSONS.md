@@ -12,10 +12,12 @@ Rules for this file:
 - Ambient animation (drifting glows, shimmer, animated gradients) changes every pixel of every frame and bloats the GIF past 8 MB. Turn on `reducedMotion` before cutting the flow.
 - On light UIs, gifski leaves faint outlines of earlier screens between cuts. That's why `makeGif` uses ffmpeg with one palette and bayer dithering. Don't switch encoders without comparing frames on a light and a dark app.
 - A box or border that looks like a capture artifact is often the app's own card. Check the live page before "fixing" it.
-- Old Java projects often build with Maven or Gradle wrappers that no longer run on a current JDK. Try `javac` on the sources directly before upgrading the build.
+- Old Java projects: Maven or Gradle wrappers often fail on a current JDK, so try `javac` on the sources first; and on macOS `/usr/bin/java` is a stub that can hang a build, so set `JAVA_HOME` to a real JDK for every Java command.
 - A course or hackathon repo usually has teammates. Credit everyone in the README and say which part the user built; ask if `git log` doesn't make it clear.
+- For a machine learning project, the strongest visual is the model's output drawn over its input next to the ground truth (e.g. a predicted position against the real one). Read predictions from the agent's own state in a recorder script under `.shipshape/`, and pick the clip by measured accuracy rather than by eye, then say in the README where it does worse.
+- A Python package whose arm64 macOS wheel fails to import (missing symbols) often works as the Intel wheel under Rosetta: `arch -x86_64 /usr/bin/python3 -m venv`, with `torch==2.2.2` (the last Intel-Mac build) and `numpy<2`. Note it in the README's run section.
+- Old course projects ship without results. Run the repo's own grader or eval script and report the numbers (and that runs aren't deterministic, if so) instead of describing how well it works.
 - GitHub's push protection blocks a push when a commit adds a file that contains a token, even a public one the commit didn't touch. Don't ask the user to bypass it: move the value to an env var in a new commit, reorder it before the commits that touch that file, then check that no pushed commit's files still contain it.
-- On macOS, `/usr/bin/java` is a stub that can hang a Maven build. Set `JAVA_HOME` to a real JDK (e.g. Homebrew's `openjdk@17`) for every Java command, not just the server start.
 - A commit hook may call a package manager that isn't installed globally (e.g. `pnpm lint`). Put a small shim on `PATH` that runs `npx -y pnpm@<version> "$@"` so the hook can run, instead of skipping it.
 
 ## Promoted (kept short, for history)
