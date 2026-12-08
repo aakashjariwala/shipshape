@@ -53,6 +53,14 @@ add("readme-run", "README says how to run it", 5, /```(bash|sh|shell|console)?\s
 const originSlug = (sh("git", ["remote", "get-url", "origin"]) ?? "").trim().match(/github\.com[:/]([^/]+\/[^/]+?)(?:\.git)?$/)?.[1];
 const ghRaw = sh("gh", ["repo", "view", ...(originSlug ? [originSlug] : []), "--json", "description,repositoryTopics,homepageUrl,visibility,usesCustomOpenGraphImage,nameWithOwner"]);
 const gh = ghRaw ? JSON.parse(ghRaw) : null;
+// Without gh the GitHub checks aren't scored at all, so say why instead of quietly scoring fewer things.
+const github = gh
+  ? "checked"
+  : !sh("gh", ["--version"])
+    ? "skipped: gh isn't installed"
+    : !(sh("git", ["remote", "-v"]) ?? "").includes("github.com")
+      ? "skipped: no GitHub remote"
+      : "skipped: gh couldn't read the repo (run `gh auth login`)";
 if (gh) {
   const topics = (gh.repositoryTopics ?? []).map((t) => t.name ?? t.topic?.name ?? t);
   add("gh-description", "GitHub description set", 5, gh.description?.trim());
@@ -71,7 +79,9 @@ if (gh) {
 // Standard variables plus the built-ins Vite and Astro put on import.meta.env, which nobody sets by hand.
 const STD_ENV = /^(NODE_ENV|PATH|HOME|CI|PORT|TZ|PWD|SHELL|USER|TMPDIR|LANG|DEBUG|NEXT_RUNTIME|VERCEL(_\w+)?|BASE_URL|MODE|DEV|PROD|SSR|SITE|ASSETS_PREFIX)$/;
 const envNames = (src) => [...src.matchAll(/process\.env\.([A-Za-z_]\w*)|process\.env\[["']([A-Za-z_]\w*)["']\]|import\.meta\.env\.([A-Za-z_]\w*)|os\.environ(?:\.get)?\(?\[?["']([A-Za-z_]\w*)|getenv\(["']([A-Za-z_]\w*)/g)].map((m) => m.slice(1).find(Boolean));
-const usesEnv = tracked.some((f) => /\.(m?[jt]sx?|py|rb|go)$/.test(f) && !/node_modules|(^|\/)templates?\//.test(f) && !VENDORED.test(f) && envNames(read(f)).some((n) => !STD_ENV.test(n)));
+// Tests and fixtures don't count either: they often set env vars for the code under test.
+const NOT_APP_CODE = /node_modules|(^|\/)(templates?|tests?|__tests__|fixtures?)\/|\.(test|spec)\.[^/]+$|(^|\/)test_[^/]+\.py$/;
+const usesEnv = tracked.some((f) => /\.(m?[jt]sx?|py|rb|go)$/.test(f) && !NOT_APP_CODE.test(f) && !VENDORED.test(f) && envNames(read(f)).some((n) => !STD_ENV.test(n)));
 const envExample = tracked.find((f) => /(^|\/)\.env\.(example|sample|template)$/.test(f));
 add("license", "Has a LICENSE", 5, tracked.some((f) => /^(licen[sc]e|copying)(\.|$)/i.test(f)));
 add("env-example", "Env vars documented in .env.example", 5, !usesEnv || envExample, usesEnv ? (envExample ?? "uses env vars, no example file") : "no env vars used");
@@ -172,6 +182,7 @@ console.log(
       repo: gh?.nameWithOwner ?? path.basename(repo),
       visibility: gh?.visibility ?? "unknown",
       score,
+      github,
       safeToPublish,
       checks,
       later,
