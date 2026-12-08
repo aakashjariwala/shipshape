@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- A 20-second demo of a real run (Listening Hub) in the README, and an MP4 for posts. `docs/brand/demo.mjs` rebuilds it, frame by frame.
+
 ## 0.5.0 (2026-12-08)
 
 An honest score. The old one added up checkboxes, so any repo with the basics got 100, and Excalidraw got 59.

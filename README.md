@@ -29,6 +29,12 @@ I built it for my own repos, where all my best work was private and half of it h
 
 For scale: polished solo projects like [Novel](https://github.com/steven-tey/novel) and [Screenity](https://github.com/alyssaxuu/screenity) score 67–75, and the best repo in the benchmark set, [Documenso](https://github.com/documenso/documenso), scores 88. What's left on mine is engineering: tests and CI, which a README can't add.
 
+## A run, start to finish
+
+<img src="docs/demo.gif" alt="A Shipshape run on Listening Hub: Claude Code checks the repo (score 35), shows the plan, runs the app on sample data, captures desktop and phone screenshots, writes the README, and re-scores it at 83 with the next three improvements" width="100%">
+
+<sub>Compressed to 20 seconds. The commands, pages, screenshots and scores are from the real run on Listening Hub; a full run takes 5–10 minutes.</sub>
+
 ## What you get
 
 - **Real screenshots, not mockups.** Playwright drives your app on desktop and phone, then puts each shot in a browser or phone frame on a clean gradient. Plus a hero image with both.
