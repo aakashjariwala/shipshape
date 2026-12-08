@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.4.0 (2026-12-08)
+
+Tested end to end as a new user, on a SvelteKit app and a Next.js monorepo it had never seen.
+
+### Added
+- Apps on several hosts work in one config: pages take their own `baseUrl` and `displayUrl`, and the flow's `goto` takes full URLs. `"hero": false` skips the hero and social card.
+- `evals/e2e.sh`: runs the whole skill in a headless Claude Code session with only this plugin loaded.
+- The sample-mode template has `auth.getSession`, and notes the dev-mode check for SvelteKit and Vite.
+- `SKILL.md` covers monorepos (`start.cwd`) and building before dev mode when a feature reads build output.
+
+### Changed
+- The demo loads each page in the flow once before recording, so dev servers have compiled them and the GIF shows no stale screens.
+- Shipshape asks before skipping a repo's commit hooks.
+
+### Fixed
+- `check.mjs` sees SvelteKit's `$env/static` and `$env/dynamic` env vars.
+- The privacy scan lets published test card numbers through (Stripe's 4242 4242 4242 4242 and others).
+- The sample-mode client's `.single()` errors unless exactly one row matches, like Supabase.
+
 ## 0.3.0 (2026-12-08)
 
 A smoother first run, and tested on stacks it wasn't built for.

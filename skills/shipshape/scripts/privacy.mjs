@@ -5,6 +5,13 @@
 
 // Made-up values that are fine to show.
 const SAFE_EMAIL = /@(example\.(com|org|net)|test\.com|.*\.test|.*\.example|.*\.invalid|localhost)$/i;
+// Card numbers payment providers publish for testing (Stripe, Braintree, Adyen…): they show up in templates and docs.
+const TEST_CARDS = new Set([
+  "4242424242424242", "4000056655665556", "4000002500003155", "4000000000000002", "4000000000009995", "4000000000000077",
+  "4111111111111111", "4012888888881881", "5555555555554444", "5200828282828210", "5105105105105100", "5500000000000004",
+  "2223003122003222", "378282246310005", "371449635398431", "6011111111111117", "6011000990139424", "3056930009020004",
+  "36227206271667", "3566002020360505", "6200000000000005",
+]);
 const FAKE_LAST4 = /^(?:(\d)\1{3}|1234|4242|4444|5555|0005)$/; // placeholders and test-card endings
 const SAFE_PHONE = /\b555[-.\s]?01\d\d\b|\(?\d{3}\)?[-.\s]?555[-.\s]?\d{4}/; // 555 numbers are fictional
 
@@ -28,7 +35,7 @@ const TERM_RE = new RegExp(`\\b(${HEALTH_TERMS.map((t) => t.replace(/ /g, "\\s+"
 const CHECKS = [
   { kind: "email", re: /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.(?:[a-z]{2,}|[A-Z]{2,})/g, skip: (m) => SAFE_EMAIL.test(m) },
   { kind: "phone number", re: /(?<![\d$.,])(?:\+1[-.\s]?)?\(?\b\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}\b(?![\d%])/g, skip: (m) => SAFE_PHONE.test(m) },
-  { kind: "card number", re: /\b(?:\d[ -]?){12,18}\d\b/g, skip: (m) => !luhn(m.replace(/\D/g, "")) },
+  { kind: "card number", re: /\b(?:\d[ -]?){12,18}\d\b/g, skip: (m) => !luhn(m.replace(/\D/g, "")) || TEST_CARDS.has(m.replace(/\D/g, "")) },
   { kind: "card ending", re: /(?:••|••|\*{2,}|x{3,}|ending in|ends in|last 4:?)\s?\d{4}\b/gi, skip: (m) => FAKE_LAST4.test(m.slice(-4)) },
   { kind: "SSN", re: /\b\d{3}-\d{2}-\d{4}\b/g },
   { kind: "street address", re: /(?<![\d-])\b\d{2,6}\s+(?:[NSEW]\.?\s+)?[A-Z][a-z]+(?:\s[A-Z][a-z]+){0,3}\s(?:St|Street|Ave|Avenue|Rd|Road|Blvd|Boulevard|Dr|Drive|Ln|Lane|Ct|Court|Way|Pl|Place|Pkwy|Parkway|Cir|Circle|Ter|Terrace)\b\.?/g },

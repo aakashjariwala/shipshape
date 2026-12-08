@@ -36,6 +36,8 @@ if (!cfg.keepRaw && !only && !demoOnly) fs.rmSync(rawDir, { recursive: true, for
 fs.mkdirSync(rawDir, { recursive: true });
 
 const baseUrl = (cfg.baseUrl ?? `http://127.0.0.1:${cfg.start?.port ?? 3000}`).replace(/\/$/, "");
+// A path is joined to baseUrl (or the page's own baseUrl, for apps on several hosts); a full URL is used as is.
+const urlFor = (p, base = baseUrl) => (/^https?:\/\//.test(p) ? p : base.replace(/\/$/, "") + p);
 const colorScheme = cfg.colorScheme ?? "dark";
 const theme = {
   background:
@@ -168,7 +170,7 @@ async function capturePages(browser) {
       if (kind === "mobile" && p.mobile === false) continue;
       if (kind === "desktop" && p.desktop === false) continue;
       const page = await ctx.newPage();
-      await page.goto(baseUrl + p.path, { waitUntil: "networkidle", timeout: 90_000 });
+      await page.goto(urlFor(p.path, p.baseUrl), { waitUntil: "networkidle", timeout: 90_000 });
       if (p.waitFor) await page.waitForSelector(p.waitFor, { timeout: 30_000 });
       for (const step of p.before ?? []) await runStep(page, step);
       await page.waitForTimeout(p.settleMs ?? 1200);
@@ -213,16 +215,19 @@ async function frameImages(browser) {
   for (const p of pagesToTake) {
     const d = path.join(rawDir, `${p.name}-desktop.png`);
     const m = path.join(rawDir, `${p.name}-mobile.png`);
-    if (fs.existsSync(d)) await renderTo(page, browserFrameHtml(d, p.path), path.join(outDir, `${p.name}.png`));
+    if (fs.existsSync(d)) await renderTo(page, browserFrameHtml(d, p.path, p.displayUrl), path.join(outDir, `${p.name}.png`));
     if (fs.existsSync(m)) await renderTo(page, phoneFrameHtml(m), path.join(outDir, `${p.name}-mobile.png`));
   }
 
+  // hero: false skips the hero and social card (e.g. a second config for the same repo).
+  if (cfg.hero === false) return ctx.close();
   const heroName = cfg.hero ?? pages[0].name;
   if (only && !only.includes(heroName)) return ctx.close();
+  const heroPage = pages.find((p) => p.name === heroName);
   const hd = path.join(rawDir, `${heroName}-desktop.png`);
   const hm = path.join(rawDir, `${heroName}-mobile.png`);
   if (fs.existsSync(hd)) {
-    await renderTo(page, heroHtml(hd, fs.existsSync(hm) ? hm : null), path.join(outDir, "hero.png"));
+    await renderTo(page, heroHtml(hd, fs.existsSync(hm) ? hm : null, heroPage?.displayUrl), path.join(outDir, "hero.png"));
     if (cfg.social !== false) {
       const social = await browser.newContext({ deviceScaleFactor: 1, viewport: { width: 1280, height: 640 } });
       const sp = await social.newPage();
@@ -276,11 +281,11 @@ const baseCss = `
           border-radius:20px;background:#000}
 `;
 
-function browserFrameHtml(file, urlPath, width = 1100) {
+function browserFrameHtml(file, urlPath, displayUrl = theme.displayUrl, width = 1100) {
   return `<style>${baseCss}</style><div id="stage">
     <div class="win" style="width:${width}px">
       <div class="bar"><span class="dot" style="background:#ff5f57"></span><span class="dot" style="background:#febc2e"></span>
-        <span class="dot" style="background:#28c840"></span><span class="url">${esc(theme.displayUrl)}${esc(urlPath === "/" ? "" : urlPath)}</span></div>
+        <span class="dot" style="background:#28c840"></span><span class="url">${esc(displayUrl)}${esc(urlPath === "/" || /^https?:/.test(urlPath) ? "" : urlPath)}</span></div>
       <img src="${dataUri(file)}" style="width:${width}px">
     </div></div>`;
 }
@@ -299,7 +304,7 @@ function phoneFrameHtml(file, width = 300) {
     <div class="phone" style="width:${width + 24}px"><div class="island"></div>${phoneScreen(file, width)}</div></div>`;
 }
 
-function heroHtml(desktop, mobile) {
+function heroHtml(desktop, mobile, displayUrl = theme.displayUrl) {
   const phone = mobile
     ? `<div class="phone" style="width:254px;position:absolute;right:40px;bottom:40px"><div class="island" style="width:90px;height:26px;top:22px"></div>
          ${phoneScreen(mobile, 230)}</div>`
@@ -307,7 +312,7 @@ function heroHtml(desktop, mobile) {
   return `<style>${baseCss}</style><div id="stage" style="position:relative;padding:56px ${mobile ? 150 : 56}px 56px 56px">
     <div class="win" style="width:1100px">
       <div class="bar"><span class="dot" style="background:#ff5f57"></span><span class="dot" style="background:#febc2e"></span>
-        <span class="dot" style="background:#28c840"></span><span class="url">${esc(theme.displayUrl)}</span></div>
+        <span class="dot" style="background:#28c840"></span><span class="url">${esc(displayUrl)}</span></div>
       <img src="${dataUri(desktop)}" style="width:1100px"></div>${phone}</div>`;
 }
 
@@ -344,6 +349,11 @@ async function recordDemo(browser) {
   // shimmer), which otherwise changes every pixel of every frame and balloons the GIF.
   const reducedMotion = cfg.reducedMotion ? "reduce" : "no-preference";
   const ctx = await prepareContext(await browser.newContext({ viewport: size, deviceScaleFactor: scale, colorScheme, reducedMotion }));
+  // Load every page the flow visits once, unrecorded: dev servers (Next.js, Vite) compile a route on its
+  // first visit, and a recording made during that shows stale or half-loaded screens.
+  const warm = await ctx.newPage();
+  for (const step of cfg.flow) if (step.goto) await warm.goto(urlFor(step.goto), { waitUntil: "networkidle", timeout: 90_000 }).catch(() => {});
+  await warm.close();
   const page = await ctx.newPage();
   const cdp = await ctx.newCDPSession(page);
   const frames = [];
@@ -440,7 +450,7 @@ async function runStep(page, s) {
     if (shown) for (const t of s.then ?? []) await runStep(page, t);
     return;
   }
-  if (s.goto) await page.goto(baseUrl + s.goto, { waitUntil: "networkidle", timeout: 90_000 });
+  if (s.goto) await page.goto(urlFor(s.goto), { waitUntil: "networkidle", timeout: 90_000 });
   else if (s.wait) await page.waitForTimeout(s.wait);
   else if (s.click) await page.locator(s.click).first().click();
   else if (s.hover) await page.locator(s.hover).first().hover();

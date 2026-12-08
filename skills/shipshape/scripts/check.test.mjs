@@ -126,6 +126,10 @@ test("env vars need a .env.example, but Vite/Astro built-ins don't count", () =>
   assert.equal(byId(check(makeRepo({ ...app, ".env.example": "STRIPE_KEY=\n" })).json, "env-example").pass, true);
   const builtIns = { ...polished, "main.ts": "if (import.meta.env.DEV && import.meta.env.MODE) console.log(import.meta.env.BASE_URL);\n" };
   assert.equal(byId(check(makeRepo(builtIns)).json, "env-example").pass, true);
+  const svelteStatic = { ...polished, "src/lib/db.ts": 'import { PUBLIC_SUPABASE_URL, PRIVATE_SUPABASE_SERVICE_ROLE as key } from "$env/static/private";\n' };
+  assert.equal(byId(check(makeRepo(svelteStatic)).json, "env-example").pass, false, "SvelteKit $env/static imports count");
+  const svelteDynamic = { ...polished, "src/hooks.server.ts": 'import { env } from "$env/dynamic/private";\nconst url = env.DATABASE_URL;\n' };
+  assert.equal(byId(check(makeRepo(svelteDynamic)).json, "env-example").pass, false, "SvelteKit $env/dynamic counts");
   const testsOnly = { ...polished, "src/api.test.ts": "process.env.API_URL = 'http://localhost';\n", "tests/test_app.py": "os.environ['DB_URL'] = 'sqlite://'\n" };
   assert.equal(byId(check(makeRepo(testsOnly)).json, "env-example").pass, true, "env vars set in tests don't count");
 });

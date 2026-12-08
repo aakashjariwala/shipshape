@@ -78,7 +78,12 @@ if (gh) {
 // Config the app reads from the environment. Standard ones (NODE_ENV, PATH…) and template folders don't count.
 // Standard variables plus the built-ins Vite and Astro put on import.meta.env, which nobody sets by hand.
 const STD_ENV = /^(NODE_ENV|PATH|HOME|CI|PORT|TZ|PWD|SHELL|USER|TMPDIR|LANG|DEBUG|NEXT_RUNTIME|VERCEL(_\w+)?|BASE_URL|MODE|DEV|PROD|SSR|SITE|ASSETS_PREFIX)$/;
-const envNames = (src) => [...src.matchAll(/process\.env\.([A-Za-z_]\w*)|process\.env\[["']([A-Za-z_]\w*)["']\]|import\.meta\.env\.([A-Za-z_]\w*)|os\.environ(?:\.get)?\(?\[?["']([A-Za-z_]\w*)|getenv\(["']([A-Za-z_]\w*)/g)].map((m) => m.slice(1).find(Boolean));
+const envNames = (src) => [
+  ...[...src.matchAll(/process\.env\.([A-Za-z_]\w*)|process\.env\[["']([A-Za-z_]\w*)["']\]|import\.meta\.env\.([A-Za-z_]\w*)|os\.environ(?:\.get)?\(?\[?["']([A-Za-z_]\w*)|getenv\(["']([A-Za-z_]\w*)/g)].map((m) => m.slice(1).find(Boolean)),
+  // SvelteKit: names imported from $env/static/(private|public), or env.NAME in a file that imports env from $env/dynamic.
+  ...[...src.matchAll(/import\s*\{([^}]+)\}\s*from\s*["']\$env\/static\/(?:private|public)["']/g)].flatMap((m) => m[1].split(",").map((n) => n.trim().split(/\s+as\s+/)[0]).filter(Boolean)),
+  ...(/["']\$env\/dynamic\/(?:private|public)["']/.test(src) ? [...src.matchAll(/\benv\.([A-Z_][A-Z0-9_]*)/g)].map((m) => m[1]) : []),
+];
 // Tests and fixtures don't count either: they often set env vars for the code under test.
 const NOT_APP_CODE = /node_modules|(^|\/)(templates?|tests?|__tests__|fixtures?)\/|\.(test|spec)\.[^/]+$|(^|\/)test_[^/]+\.py$/;
 const usesEnv = tracked.some((f) => /\.(m?[jt]sx?|py|rb|go)$/.test(f) && !NOT_APP_CODE.test(f) && !VENDORED.test(f) && envNames(read(f)).some((n) => !STD_ENV.test(n)));

@@ -8,7 +8,7 @@ const kinds = (text, allow) => scanText(text, allow).map((f) => f.kind).sort();
 test("finds real-looking personal data", () => {
   assert.deepEqual(kinds("Email jane.doe@gmail.com"), ["email"]);
   assert.deepEqual(kinds("Call (317) 482-9910"), ["phone number"]);
-  assert.deepEqual(kinds("Visa 4111 1111 1111 1111"), ["card number"]);
+  assert.deepEqual(kinds("Visa 4539 1488 0343 6467"), ["card number"]);
   assert.deepEqual(kinds("Chase Sapphire ••6548"), ["card ending"]);
   assert.deepEqual(kinds("SSN 123-45-6789"), ["SSN"]);
   assert.deepEqual(kinds("Pickup at 627 N Delaware St"), ["street address"]);
@@ -23,6 +23,7 @@ test("leaves made-up and ordinary text alone", () => {
   assert.deepEqual(kinds("Meal prep Sunday, 160 g protein, order #10293"), []);
   assert.deepEqual(kinds("1234 5678 9012 3456"), []); // fails Luhn
   assert.deepEqual(kinds("Card •••• 0000, test card ending in 4242"), []);
+  assert.deepEqual(kinds("Use 4242 4242 4242 4242 or 4111-1111-1111-1111 to test checkout"), [], "published test card numbers pass");
 });
 
 test("allow list", () => {
@@ -33,8 +34,8 @@ test("allow list", () => {
 test("masks what it reports", () => {
   const [f] = scanText("jane.doe@gmail.com");
   assert.equal(f.match, "ja…@gmail.com");
-  const [c] = scanText("4111 1111 1111 1111");
-  assert.ok(!c.match.includes("1111 1111 1111"));
+  const [c] = scanText("4539 1488 0343 6467");
+  assert.ok(!c.match.includes("1488 0343"));
 });
 
 test("an email glued to the next word on the page still counts as made-up", () => {
