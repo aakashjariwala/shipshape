@@ -4,7 +4,7 @@
 
 **A Claude Code skill that makes a repo portfolio-ready.** It runs your app with sample data, captures framed screenshots, a hero image, a social preview card and a demo GIF, writes a README that shows the project off, and checks that nothing personal or secret goes public with it.
 
-[What you get](#what-you-get) · [Install](#install) · [How it works](#how-it-works)
+[What you get](#what-you-get) · [Install](#install) · [How it works](#how-it-works) · [Changelog](CHANGELOG.md)
 
 <img src="docs/gallery.jpg" alt="Six repos after a Shipshape run: Listening Hub, Money Hub, Wellness Hub, Life Hub, Common Crumb and a portfolio site, each shown on desktop and phone, with repo scores going from 55–75 to 100" width="100%">
 

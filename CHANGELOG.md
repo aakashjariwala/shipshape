@@ -1,0 +1,50 @@
+# Changelog
+
+## 0.3.0 (2026-12-08)
+
+A smoother first run, and tested on stacks it wasn't built for.
+
+### Added
+- `doctor.mjs`: a preflight check for Node, Playwright, Chromium, ffmpeg, git, the GitHub CLI and uncommitted changes. `--fix` installs Playwright and headless Chromium into the skill folder.
+- A plan check: before it starts your app, Shipshape tells you how it will run it, which pages it will capture, what the demo does and what it will change, and waits for your yes.
+- `evals/`: three public repos (Vite + Vue, a static Astro blog, a Flask app with a login) pinned to a commit, with `evals/run.sh` to run the capture on all of them.
+- Tests for `check.mjs`.
+- A plugin icon.
+
+### Changed
+- The first-run install is about 210 MB instead of 586 MB: only Chromium's headless build, which is what runs anyway.
+- The score says when it skipped the GitHub checks and why (no `gh`, no GitHub remote, not signed in).
+- `SKILL.md` covers package managers (pnpm and yarn through npx), foreground start commands, `build && preview` for static sites, and seeded logins for Flask, Django and Rails apps.
+- Vue and Nuxt DevTools, Astro's toolbar, the Svelte inspector and TanStack Query devtools are hidden in captures, along with the Next.js and Vite overlays.
+- Installed as a plugin, the self-improvement step suggests fixes instead of editing the skill.
+
+### Fixed
+- A start command that sends its server to the background (Astro 7 does this for AI agents) now gets a clear error saying how to stop it, instead of "server exited early".
+- The port check covers IPv6, so it sees servers that listen only on `::1`.
+- A scroll step that doesn't move the page now gets a warning.
+- The env var check no longer flags Vite and Astro built-ins, or env vars set in tests.
+
+## 0.2.0 (2026-12-07)
+
+### Added
+- Privacy scan: the text of every screenshot and demo step is checked for emails, phone numbers, card numbers, addresses, ID numbers, tokens and health terms.
+- Sample-mode recipe and an in-memory Supabase client template, for apps that can't be shown without made-up data.
+- Refresh mode: `--only=<pages>` and `--no-demo` retake just what changed; `--demo-only` remakes just the GIF.
+- Flow steps: `if`/`then`, `fill`, `select` and `upload`. `reducedMotion` for pages with ambient animation.
+- Self-improvement: after each run, Shipshape fixes small generic problems in itself and keeps the rest in `LESSONS.md`.
+- The secrets scan reports Mapbox tokens.
+- `SKILL.md` covers desktop apps and games.
+
+### Changed
+- Sharper, smoother demo GIFs: recorded with Chrome's screencast at 2x with each frame's real timing, encoded at 960px and 20 fps (15 or 12 if it would pass 8 MB).
+- The server log goes to `.shipshape/server.log`.
+- The check flags committed dependencies (node_modules, virtualenvs, vendor) and knows more run commands (Maven, Gradle, Java and others).
+
+### Fixed
+- `check.mjs` reads the repo `origin` points to, not `gh`'s default remote, which in a copy of a team project was often the team's repo.
+- The social preview image isn't scored on private repos, where GitHub hides the setting.
+- Fewer false positives for env vars, run instructions and homepage links.
+
+## 0.1.0 (2026-12-06)
+
+First version: `capture.mjs` (framed screenshots on desktop and phone, hero image, social preview card, demo GIF and MP4), `check.mjs` (0–100 repo score and a secrets scan of the full git history) and the `SKILL.md` playbook.
