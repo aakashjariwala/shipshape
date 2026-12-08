@@ -8,7 +8,7 @@
 
 [What you get](#what-you-get) · [Works with](#works-with) · [Install](#install) · [How it works](#how-it-works) · [Changelog](CHANGELOG.md)
 
-<img src="docs/gallery.jpg" alt="Six repos after a Shipshape run: Listening Hub, Money Hub, Wellness Hub, Life Hub, Common Crumb and a portfolio site, each shown on desktop and phone, with repo scores going from 55–75 to 100" width="100%">
+<img src="docs/gallery.jpg" alt="Listening Hub's README before a Shipshape run (setup steps only, repo score 57) next to after (title, pitch, badges and a desktop and phone screenshot, score 100), with five more of my repos below, each going from 55–75 to 100" width="100%">
 
 </div>
 
@@ -16,7 +16,7 @@
 
 Lots of tools write a README with AI, and Claude Code can do that from one prompt. The part that takes real time is the visuals: getting the app running without your real data, taking clean screenshots on desktop and phone, recording a short demo, and making sure the repo is safe to make public. Shipshape does that part.
 
-I built it for my own repos, where all my best work was private and half of it had no README. The gallery above is the first batch, done over two evenings, every PR reviewed and merged.
+I built it for my own repos, where all my best work was private and half of it had no README. The image above shows the first batch, done over two evenings, every PR reviewed and merged.
 
 | Repo | Before | After |
 |---|---|---|
@@ -79,7 +79,7 @@ git clone https://github.com/aakashjariwala/shipshape.git ~/Code/shipshape
 ln -s ~/Code/shipshape/skills/shipshape ~/.claude/skills/shipshape
 ```
 
-Needs Node 20+, git, and `ffmpeg` for the GIF (`brew install ffmpeg`). The GitHub CLI (`gh`, signed in) is optional: without it the score skips the GitHub settings.
+Needs Node 20+, git, and `ffmpeg` for the GIF (`brew install ffmpeg` on macOS, `sudo apt install ffmpeg` on Debian or Ubuntu). The GitHub CLI (`gh`, signed in) is optional: without it the score skips the GitHub settings.
 
 The first run installs Playwright and headless Chromium (about 210 MB) into the skill folder. To set up ahead of time, or to see what's missing:
 
@@ -119,7 +119,6 @@ flowchart LR
 - **`LESSONS.md`** is how it gets better with use. After each run, Claude fixes small, generic problems in the scripts or the playbook, and notes possible one-offs here. A lesson that comes up twice gets fixed for good. Changes land on a branch, like everything else.
 - **`templates/sample-mode/`** holds the in-memory Supabase client and the data skeleton the sample-mode recipe starts from.
 - **`evals/`** runs the capture on public repos it wasn't built for (Vite + Vue, a static Astro blog, a Flask app with a login), pinned to a commit: `evals/run.sh`.
-
 
 ## License
 

@@ -1,11 +1,17 @@
 # Changelog
 
-## Unreleased
+## 0.4.1 (2026-12-08)
 
 ### Added
 - Tests and the evals run on Linux in GitHub Actions for every change, with the eval screenshots kept as an artifact.
 - A "Works with" section in the README: the stacks it has run on, what you need, and its limits.
 - An issue form for "Shipshape got stuck on my repo", linked from the README and from the suggestions a plugin install gives.
+
+### Changed
+- A new README image: one repo's README before and after a run, with five more repos below, plus a 1280×640 social preview. `docs/brand/gallery.mjs` rebuilds both.
+
+### Fixed
+- The install steps now say how to get `ffmpeg` on Linux too.
 
 ## 0.4.0 (2026-12-08)
 
