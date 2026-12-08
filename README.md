@@ -8,7 +8,7 @@
 
 [What you get](#what-you-get) · [Works with](#works-with) · [Install](#install) · [How it works](#how-it-works) · [Changelog](CHANGELOG.md)
 
-<img src="docs/gallery.jpg" alt="Six repos after a Shipshape run: Listening Hub, Money Hub, Wellness Hub, Life Hub, Common Crumb and a portfolio site, each shown on desktop and phone, with repo scores going from 55–75 to 100" width="100%">
+<img src="docs/gallery.jpg" alt="Listening Hub's README before a Shipshape run (setup steps only, repo score 57) next to after (title, pitch, badges and a desktop and phone screenshot, score 100), with five more of my repos below, each going from 55–75 to 100" width="100%">
 
 </div>
 
@@ -16,7 +16,7 @@
 
 Lots of tools write a README with AI, and Claude Code can do that from one prompt. The part that takes real time is the visuals: getting the app running without your real data, taking clean screenshots on desktop and phone, recording a short demo, and making sure the repo is safe to make public. Shipshape does that part.
 
-I built it for my own repos, where all my best work was private and half of it had no README. The gallery above is the first batch, done over two evenings, every PR reviewed and merged.
+I built it for my own repos, where all my best work was private and half of it had no README. The image above shows the first batch, done over two evenings, every PR reviewed and merged.
 
 | Repo | Before | After |
 |---|---|---|
