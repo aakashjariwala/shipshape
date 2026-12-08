@@ -1,0 +1,38 @@
+{
+ "first.pitch": {
+  "points": 5,
+  "why": "Says what it is and why it's different (free, private, no limits)."
+ },
+ "first.look": {
+  "points": 4,
+  "why": "Hero GIF, tagline and a clear call to action."
+ },
+ "shows.quality": {
+  "points": 4,
+  "why": "A hero image of the product and launch badges."
+ },
+ "shows.features": {
+  "points": 3,
+  "why": "A long, specific list of what you can do."
+ },
+ "run.works": {
+  "points": 6,
+  "why": "Clear steps for self-hosting and a dev build. Not tried."
+ },
+ "eng.code": {
+  "points": 2,
+  "why": "A large extension codebase, some legacy."
+ },
+ "depth.decisions": {
+  "points": 1,
+  "why": "None."
+ },
+ "depth.honest": {
+  "points": 3,
+  "why": "Notes on local-only mode and the license change."
+ },
+ "depth.context": {
+  "points": 4,
+  "why": "Who made it, acknowledgements, how to reach out."
+ }
+}

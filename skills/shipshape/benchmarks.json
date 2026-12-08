@@ -1,0 +1,111 @@
+{
+  "updated": "2026-12-08",
+  "about": "Pinned public repos scored with check.mjs and the reviews in evals/benchmarks/. 'personal' are polished solo or small-team projects, the main comparison; 'best' are well-known projects, the ceiling. Rebuild with evals/benchmarks.sh.",
+  "repos": [
+    {
+      "repo": "excalidraw/excalidraw",
+      "name": "excalidraw",
+      "tier": "best",
+      "kind": "web app",
+      "sha": "c22fb7990998bc16cc5643b5e91f071032e25fb2",
+      "score": 73,
+      "areas": {
+        "first": 18,
+        "shows": 12,
+        "run": 13,
+        "eng": 20,
+        "depth": 10
+      }
+    },
+    {
+      "repo": "t3-oss/create-t3-app",
+      "name": "create-t3-app",
+      "tier": "best",
+      "kind": "CLI",
+      "sha": "4709861f7e67a15564c0460c13e7b4b6cfcae40d",
+      "score": 76,
+      "areas": {
+        "first": 19,
+        "shows": 15,
+        "run": 13,
+        "eng": 16,
+        "depth": 13
+      }
+    },
+    {
+      "repo": "shadcn-ui/taxonomy",
+      "name": "taxonomy",
+      "tier": "personal",
+      "kind": "web app",
+      "sha": "298a8857c7128a0d121e7f699dfd729f23b3966d",
+      "score": 45,
+      "areas": {
+        "first": 10,
+        "shows": 1,
+        "run": 12,
+        "eng": 10,
+        "depth": 12
+      }
+    },
+    {
+      "repo": "steven-tey/novel",
+      "name": "novel",
+      "tier": "personal",
+      "kind": "web app",
+      "sha": "fa95098e66476c466faebb8211baa5869c101a9c",
+      "score": 75,
+      "areas": {
+        "first": 20,
+        "shows": 15,
+        "run": 16,
+        "eng": 13,
+        "depth": 11
+      }
+    },
+    {
+      "repo": "alyssaxuu/screenity",
+      "name": "screenity",
+      "tier": "personal",
+      "kind": "browser extension",
+      "sha": "e9abefcaa486b4d8e530a3bd12f9b6deecbf42bf",
+      "score": 67,
+      "areas": {
+        "first": 20,
+        "shows": 12,
+        "run": 13,
+        "eng": 10,
+        "depth": 12
+      }
+    },
+    {
+      "repo": "louislam/uptime-kuma",
+      "name": "uptime-kuma",
+      "tier": "best",
+      "kind": "web app",
+      "sha": "d8e08ffb17a8ce7bfffaf362e303fb4f60be2048",
+      "score": 81,
+      "areas": {
+        "first": 19,
+        "shows": 13,
+        "run": 14,
+        "eng": 20,
+        "depth": 15
+      }
+    },
+    {
+      "repo": "documenso/documenso",
+      "name": "documenso",
+      "tier": "best",
+      "kind": "web app",
+      "sha": "17e302a100de3316c796c695c25382371cd573c2",
+      "score": 88,
+      "areas": {
+        "first": 20,
+        "shows": 15,
+        "run": 16,
+        "eng": 19,
+        "depth": 18
+      }
+    }
+  ]
+}

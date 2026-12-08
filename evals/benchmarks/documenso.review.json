@@ -1,0 +1,38 @@
+{
+ "first.pitch": {
+  "points": 5,
+  "why": "'The Open Source DocuSign Alternative', then why it matters."
+ },
+ "first.look": {
+  "points": 4,
+  "why": "Logo, tagline, links and a product image."
+ },
+ "shows.quality": {
+  "points": 4,
+  "why": "A product image, no per-feature screenshots."
+ },
+ "shows.features": {
+  "points": 1,
+  "why": "No feature list; an About section."
+ },
+ "run.works": {
+  "points": 7,
+  "why": "Requirements with versions and a one-command dev quickstart."
+ },
+ "eng.code": {
+  "points": 3,
+  "why": "Monorepo with clear apps and packages."
+ },
+ "depth.decisions": {
+  "points": 3,
+  "why": "About explains the trust problem it solves; tech stack with roles."
+ },
+ "depth.honest": {
+  "points": 3,
+  "why": "Next steps and the current contribution policy."
+ },
+ "depth.context": {
+  "points": 4,
+  "why": "Community, contributing, contact, recognition."
+ }
+}

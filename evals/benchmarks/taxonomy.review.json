@@ -1,0 +1,38 @@
+{
+ "first.pitch": {
+  "points": 3,
+  "why": "An experiment with Next.js 13; leads with the tech."
+ },
+ "first.look": {
+  "points": 1,
+  "why": "An archive notice on top, no visual."
+ },
+ "shows.quality": {
+  "points": 0,
+  "why": "No screenshots."
+ },
+ "shows.features": {
+  "points": 1,
+  "why": "A list of technologies, not outcomes."
+ },
+ "run.works": {
+  "points": 5,
+  "why": "Install, env and dev steps. Not tried."
+ },
+ "eng.code": {
+  "points": 3,
+  "why": "Clear app structure."
+ },
+ "depth.decisions": {
+  "points": 3,
+  "why": "About this project and 'Why not tRPC' give some reasoning."
+ },
+ "depth.honest": {
+  "points": 3,
+  "why": "Archived notice, roadmap and known issues."
+ },
+ "depth.context": {
+  "points": 2,
+  "why": "Little beyond the license."
+ }
+}

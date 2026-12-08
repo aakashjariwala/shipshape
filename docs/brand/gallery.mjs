@@ -11,8 +11,8 @@ const social = process.argv.includes("--social");
 const out = new URL(social ? "../social-preview.jpg" : "../gallery.jpg", import.meta.url).pathname;
 const png = (f) => `data:image/png;base64,${fs.readFileSync(f).toString("base64")}`;
 const others = [
-  ["money-hub", "Money Hub", 55], ["wellness-hub", "Wellness Hub", 70], ["life-hub", "Life Hub", 55],
-  ["microbakery", "Common Crumb", 75], ["portfolio", "Portfolio", 70],
+  ["money-hub", "Money Hub", 23, 82], ["wellness-hub", "Wellness Hub", 39, 85], ["life-hub", "Life Hub", 19, 80],
+  ["microbakery", "Common Crumb", 46, 80], ["portfolio", "Portfolio", 24, 75],
 ];
 
 const gh = { bg: "#0d1117", border: "#30363d", text: "#e6edf3", muted: "#8d96a0", code: "rgba(110,118,129,.4)", link: "#4493f8" };
@@ -69,14 +69,14 @@ const html = `<html><body style="margin:0"><div id="stage" style="width:1800px;$
     <div style="font-size:27px;color:#b4bacb;margin-top:6px">One run turns a plain README into one that shows the app. Screenshots use sample data, never real data.</div>
   </div>
   <div style="display:grid;grid-template-columns:1fr 64px 1.25fr;align-items:center">
-    <div>${score("Before", 57, false)}<div style="opacity:.92">${window_("listening-hub", before, social ? 590 : 720)}</div></div>
+    <div>${score("Before", 35, false)}<div style="opacity:.92">${window_("listening-hub", before, social ? 590 : 720)}</div></div>
     <div style="text-align:center;font-size:44px;color:#5bd6a0;padding-top:40px">→</div>
-    <div>${score("After one Shipshape run", 100, true)}${window_("listening-hub", after, social ? 590 : 720)}</div>
+    <div>${score("After one Shipshape run", 83, true)}${window_("listening-hub", after, social ? 590 : 720)}</div>
   </div>
   ${social ? "" : `<div style="margin:52px 4px 18px;font-size:22px;color:#a1a7b8">Five more of my repos, same run:</div>
   <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:22px">
-  ${others.map(([r, n, s]) => `<div><img src="${png(`${code}/${r}/docs/readme/hero.png`)}" style="width:100%;border-radius:10px;display:block;box-shadow:0 14px 34px rgba(0,0,0,.45)">
-    <div style="display:flex;justify-content:space-between;margin:12px 4px 0;font-size:19px"><span style="font-weight:600">${n}</span><span style="color:#a1a7b8">${s} → <b style="color:#5bd6a0">100</b></span></div></div>`).join("")}
+  ${others.map(([r, n, s, a]) => `<div><img src="${png(`${code}/${r}/docs/readme/hero.png`)}" style="width:100%;border-radius:10px;display:block;box-shadow:0 14px 34px rgba(0,0,0,.45)">
+    <div style="display:flex;justify-content:space-between;margin:12px 4px 0;font-size:19px"><span style="font-weight:600">${n}</span><span style="color:#a1a7b8">${s} → <b style="color:#5bd6a0">${a}</b></span></div></div>`).join("")}
   </div>`}
 </div></body></html>`;
 
