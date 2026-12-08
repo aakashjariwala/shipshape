@@ -4,7 +4,9 @@
 
 **A Claude Code skill that makes a repo portfolio-ready.** It runs your app with sample data, captures framed screenshots, a hero image, a social preview card and a demo GIF, writes a README that shows the project off, and checks that nothing personal or secret goes public with it.
 
-[What you get](#what-you-get) · [Install](#install) · [How it works](#how-it-works) · [Changelog](CHANGELOG.md)
+[![Test](https://github.com/aakashjariwala/shipshape/actions/workflows/test.yml/badge.svg)](https://github.com/aakashjariwala/shipshape/actions/workflows/test.yml)
+
+[What you get](#what-you-get) · [Works with](#works-with) · [Install](#install) · [How it works](#how-it-works) · [Changelog](CHANGELOG.md)
 
 <img src="docs/gallery.jpg" alt="Six repos after a Shipshape run: Listening Hub, Money Hub, Wellness Hub, Life Hub, Common Crumb and a portfolio site, each shown on desktop and phone, with repo scores going from 55–75 to 100" width="100%">
 
@@ -42,6 +44,24 @@ I built it for my own repos, where all my best work was private and half of it h
 - **Every screenshot is scanned.** The text on each page and each demo step is checked for emails, phone numbers, card numbers and endings, street addresses, ID numbers, API tokens and health terms (medications, substances, diagnoses). Anything it finds has to be fixed before the images are used. Fictional values (`example.com`, `555` numbers) pass.
 - **You stay in charge of GitHub.** It works on a new branch, never pushes to your default branch, never changes visibility, and asks before pushing or opening a PR.
 - **Secrets stay hidden.** The history scan shows previews only, never full keys.
+
+## Works with
+
+Shipshape has run on these, start to finish:
+
+| | Tested on |
+|---|---|
+| **Web apps** | Next.js (App Router, Supabase, a Turborepo monorepo), SvelteKit, Vite + Vue, Astro, React with Express + MongoDB or Firebase |
+| **Server-rendered** | Flask, Django, Spring Boot with JSP |
+| **Desktop and games** | Java Swing, Pygame (drawn off screen, never your desktop) |
+
+- **You need:** Claude Code, Node 20+, git, and an app that runs locally (or a public demo with no personal data). `ffmpeg` for the GIF, a signed-in `gh` for the GitHub part of the score.
+- **Systems:** macOS and Linux. Every change runs the tests and the [evals](evals/) on Linux. Windows is untested.
+- **Apps that need a database or paid API to run** get a sample mode: made-up data, only in local dev. That's app code, so it's its own commit and only happens after you say yes.
+- **Mobile apps:** you supply the screenshots and Shipshape frames them. **CLIs and libraries** get real usage output instead of screenshots.
+- **One limit to know:** the privacy scan reads the text on each page, not text inside images or charts. Claude looks at every image too, and you should before you publish.
+
+Stuck on your repo? [Open an issue](https://github.com/aakashjariwala/shipshape/issues/new?template=stuck.yml) with what it said.
 
 ## Install
 
@@ -100,7 +120,6 @@ flowchart LR
 - **`templates/sample-mode/`** holds the in-memory Supabase client and the data skeleton the sample-mode recipe starts from.
 - **`evals/`** runs the capture on public repos it wasn't built for (Vite + Vue, a static Astro blog, a Flask app with a login), pinned to a commit: `evals/run.sh`.
 
-Built on Next.js apps (App Router, Supabase, Vercel or Cloudflare) and tested on Vite, Astro and Flask. CLIs and libraries get a README with real usage output instead of screenshots.
 
 ## License
 

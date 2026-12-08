@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Tests and the evals run on Linux in GitHub Actions for every change, with the eval screenshots kept as an artifact.
+- A "Works with" section in the README: the stacks it has run on, what you need, and its limits.
+- An issue form for "Shipshape got stuck on my repo", linked from the README and from the suggestions a plugin install gives.
+
 ## 0.4.0 (2026-12-08)
 
 Tested end to end as a new user, on a SvelteKit app and a Next.js monorepo it had never seen.
