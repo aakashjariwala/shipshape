@@ -35,29 +35,71 @@ function makeRepo(...commits) {
       else fs.mkdirSync(path.dirname(p), { recursive: true }), fs.writeFileSync(p, content);
     }
     git("add", "-A", "--force"); // --force: commit files .gitignore would skip, like a real accidental commit
-    git("commit", "-q", "-m", `commit ${i + 1}`);
+    git("commit", "-q", "-m", i === 0 ? "commit 1" : `Add note number ${i} to the project`);
   });
   return dir;
 }
 
-function check(dir) {
-  const r = spawnSync("node", [CHECK, dir], { encoding: "utf8" });
+function check(dir, ...flags) {
+  const r = spawnSync("node", [CHECK, dir, ...flags], { encoding: "utf8" });
   return { code: r.status, json: r.status === 0 ? JSON.parse(r.stdout) : null, stderr: r.stderr };
 }
-const byId = (json, id) => json.checks.find((c) => c.id === id);
+const item = (json, id) => json.areas.flatMap((a) => a.items).find((i) => i.id === id);
+const issue = (json, id) => json.safety.issues.find((i) => i.id === id);
+const writeJson = (obj) => {
+  const f = path.join(fs.mkdtempSync(path.join(tmpRoot, "json-")), "f.json");
+  fs.writeFileSync(f, JSON.stringify(obj));
+  return f;
+};
+const REVIEW_IDS = ["first.pitch", "first.look", "shows.quality", "shows.features", "run.works", "eng.code", "depth.decisions", "depth.honest", "depth.context"];
+const fullReview = () => writeJson(Object.fromEntries(REVIEW_IDS.map((id) => [id, { points: 99, why: "test" }])));
+const fullGithub = () => writeJson({ nameWithOwner: "me/demo", visibility: "PUBLIC", description: "A demo", repositoryTopics: [{ name: "a" }, { name: "b" }, { name: "c" }], homepageUrl: "https://demo.example.com", usesCustomOpenGraphImage: true, latestRelease: { tagName: "v1" }, ciConclusion: "success" });
 
 const goodReadme = [
   "# Demo app",
   "",
-  "![Home screen](docs/readme/home.png)",
+  "A demo app for testing the score.",
   "",
+  "![Home screen with the week's totals](docs/readme/home.png)",
+  "",
+  "## Why",
+  "Because tests need a repo.",
+  "",
+  "![Settings page with the theme picker](docs/readme/settings.png)",
+  "![History page with last month's entries](docs/readme/history.png)",
+  "![Phone view of the home screen](docs/readme/home-mobile.png)",
+  "![Demo of adding an entry](docs/readme/demo.gif)",
+  "",
+  "## How it works",
+  "```mermaid",
+  "flowchart LR",
+  "  a --> b",
+  "```",
+  "",
+  "## Run it locally",
+  "Needs Node 20+. Without keys it runs on sample data.",
   "```bash",
   "npm install",
   "npm run dev",
   "```",
-  ...Array.from({ length: 30 }, (_, i) => `Line ${i + 1} about what it does.`),
+  "",
+  "## Roadmap",
+  "- More tests",
 ].join("\n");
-const polished = { "README.md": goodReadme, LICENSE: "MIT License", ".gitignore": "node_modules\n.env*\n", "index.js": "console.log('hi')\n" };
+const polished = {
+  "README.md": goodReadme,
+  LICENSE: "MIT License",
+  ".gitignore": "node_modules\n.env*\n",
+  "index.js": "console.log('hi')\n",
+  "package.json": JSON.stringify({ name: "demo", scripts: { lint: "eslint ." } }),
+  "package-lock.json": "{}",
+  "tsconfig.json": '{ "compilerOptions": { "strict": true } }',
+  "CHANGELOG.md": "# Changelog\n",
+  ".github/workflows/test.yml": "on: push\n",
+  ...Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`src/m${i}.test.js`, "test\n"])),
+};
+// 20+ commits with real messages, so the history item can reach full marks.
+const history = Array.from({ length: 20 }, (_, i) => ({ [`notes/${i}.md`]: `note ${i}\n` }));
 
 test("refuses a folder that isn't a git repo", () => {
   const r = check(fs.mkdtempSync(path.join(tmpRoot, "plain-")));
@@ -65,24 +107,60 @@ test("refuses a folder that isn't a git repo", () => {
   assert.match(r.stderr, /not a git repo/);
 });
 
-test("a tidy repo scores 100 and says the GitHub checks were skipped", () => {
+test("without a review there's no score yet, only the measured part and what to review", () => {
   const { json } = check(makeRepo(polished));
-  assert.equal(json.score, 100);
-  assert.equal(json.safeToPublish, true);
-  assert.deepEqual(json.secrets, []);
+  assert.equal(json.score, null);
+  assert.equal(json.reviewTodo.length, 9);
+  assert.ok(json.reviewTodo.every((r) => r.guide && r.max > 0));
+  assert.equal(json.measured.max, 47, "GitHub items and env items don't apply here");
+  assert.equal(json.benchmarks, null);
   assert.match(json.github, /^skipped: no GitHub remote/);
-  assert.equal(byId(json, "gh-description"), undefined);
+  assert.equal(item(json, "first.description").points, null);
+  assert.equal(json.safety.pass, true);
 });
 
-test("framework boilerplate README fails readme-real", () => {
-  const { json } = check(makeRepo({ "README.md": "This project was bootstrapped with `create-next-app`." }));
-  assert.equal(byId(json, "readme-real").pass, false);
-  assert.equal(byId(json, "readme-visuals").pass, false);
+test("a repo with everything, and a full review, scores 100", () => {
+  const { json } = check(makeRepo(polished, ...history), "--review", fullReview(), "--github-json", fullGithub());
+  const missing = json.areas.flatMap((a) => a.items).filter((i) => i.points !== null && i.points < i.max);
+  assert.deepEqual(missing.map((i) => `${i.id}: ${i.detail}`), []);
+  assert.equal(json.score, 100);
+  assert.ok(json.benchmarks.areas.length === 5 && json.benchmarks.overall.bestInClass > 0);
 });
 
-test("a key removed from the code is still found in history", () => {
+test("the same repo with a bare README and no review of quality scores low", () => {
+  const zero = writeJson(Object.fromEntries(REVIEW_IDS.map((id) => [id, { points: 0, why: "test" }])));
+  const { json } = check(makeRepo({ ...polished, "README.md": "# demo\n\nSome notes.\n" }), "--review", zero);
+  assert.ok(json.score < 40, `score ${json.score}`);
+  assert.equal(item(json, "first.visual").points, 0);
+  assert.equal(item(json, "shows.images").points, 0);
+  assert.equal(json.advice.length, 3);
+  assert.ok(json.advice[0].gain >= json.advice[2].gain, "advice is sorted by points to gain");
+});
+
+test("framework boilerplate README earns no README points", () => {
+  const { json } = check(makeRepo({ "README.md": "This project was bootstrapped with `create-next-app`.\n\n![x](a.png)\n" }));
+  assert.equal(item(json, "first.visual").points, 0);
+  assert.equal(item(json, "shows.images").points, 0);
+});
+
+test("badges and sponsor logos aren't screenshots", () => {
+  const readme = "# A\n![build](https://img.shields.io/badge/x-y-green)\n[![Vercel](./assets/vercel.svg)](https://vercel.com)\n<img src=\"logo.png\" width=\"80\">\n";
+  const { json } = check(makeRepo({ "README.md": readme }));
+  assert.equal(item(json, "shows.images").points, 0);
+});
+
+test("review points are clamped to each item's max and keep the reasons", () => {
+  const { json } = check(makeRepo(polished), "--review", fullReview());
+  const pitch = item(json, "first.pitch");
+  assert.equal(pitch.points, pitch.max);
+  assert.equal(pitch.detail, "test");
+  assert.equal(json.reviewTodo.length, 0);
+  assert.equal(typeof json.score, "number");
+});
+
+test("a key removed from the code is still found in history, and caps the score", () => {
   const dir = makeRepo({ ...polished, "config.js": `const k = "${fake.anthropic()}";\n` }, { "config.js": null });
-  const { json } = check(dir);
+  const { json } = check(dir, "--review", fullReview());
   const s = json.secrets.find((x) => x.kind === "Anthropic key");
   assert.ok(s, "finds the key");
   assert.equal(s.severity, "high");
@@ -90,7 +168,10 @@ test("a key removed from the code is still found in history", () => {
   assert.equal(s.file, "config.js");
   assert.ok(!s.preview.includes(fake.anthropic().slice(12)), "never prints the full key");
   assert.equal(json.safeToPublish, false);
-  assert.equal(byId(json, "no-secrets").pass, false);
+  assert.ok(issue(json, "secrets"));
+  assert.equal(json.score, 40);
+  assert.equal(json.cappedBy, "secrets");
+  assert.equal(json.advice[0].area, "safety", "unsafe things come first");
 });
 
 test("a key still in the code is marked as in the current tree", () => {
@@ -106,49 +187,72 @@ test("Supabase anon keys are low; service-role keys are high", () => {
   assert.equal(json.safeToPublish, false);
 });
 
-test("a public Mapbox token is reported but doesn't block publishing", () => {
-  const { json } = check(makeRepo({ ...polished, "map.js": `const t = "${fake.mapboxPublic()}";\n` }));
-  const s = json.secrets.find((x) => x.kind === "Mapbox public token");
-  assert.equal(s.severity, "low");
+test("browser keys (public Mapbox, Firebase in a VITE_ variable) are reported but don't block publishing", () => {
+  const google = "AIza" + "S".repeat(35);
+  const { json } = check(makeRepo({ ...polished, "map.js": `const t = "${fake.mapboxPublic()}";\n`, ".env.development": `VITE_FIREBASE_KEY=${google}\nMODE=development\n` }));
+  assert.equal(json.secrets.find((x) => x.kind === "Mapbox public token").severity, "low");
+  assert.equal(json.secrets.find((x) => x.kind === "Google API key (browser)").severity, "low");
+  assert.equal(issue(json, "secret-files"), undefined, "an env file with only browser variables isn't a secret file");
   assert.equal(json.safeToPublish, true);
 });
 
 test("a committed .env fails; .env.example is fine", () => {
-  const { json } = check(makeRepo({ ...polished, ".env": "X=1\n", ".env.example": "X=\n" }));
-  assert.equal(byId(json, "no-secret-files").pass, false);
-  assert.equal(byId(json, "no-secret-files").detail, ".env");
+  const { json } = check(makeRepo({ ...polished, ".env": "X=1234567890abcdef\n", ".env.example": "X=\n" }));
+  assert.equal(issue(json, "secret-files").detail, ".env");
   assert.equal(json.safeToPublish, false);
 });
 
-test("env vars need a .env.example, but Vite/Astro built-ins don't count", () => {
+test("env vars need a .env.example and a mention in the README; built-ins and tests don't count", () => {
   const app = { ...polished, "app.js": "const key = process.env.STRIPE_KEY;\n" };
-  assert.equal(byId(check(makeRepo(app)).json, "env-example").pass, false);
-  assert.equal(byId(check(makeRepo({ ...app, ".env.example": "STRIPE_KEY=\n" })).json, "env-example").pass, true);
+  assert.equal(item(check(makeRepo(app)).json, "run.env").points, 0);
+  assert.equal(item(check(makeRepo({ ...app, ".env.example": "STRIPE_KEY=\n" })).json, "run.env").points, 2);
+  assert.equal(item(check(makeRepo({ ...app, ".env.example": "STRIPE_KEY=\n", "README.md": goodReadme + "\n| `STRIPE_KEY` | payments |\n" })).json, "run.env").points, 4);
   const builtIns = { ...polished, "main.ts": "if (import.meta.env.DEV && import.meta.env.MODE) console.log(import.meta.env.BASE_URL);\n" };
-  assert.equal(byId(check(makeRepo(builtIns)).json, "env-example").pass, true);
+  assert.equal(item(check(makeRepo(builtIns)).json, "run.env").points, null);
   const svelteStatic = { ...polished, "src/lib/db.ts": 'import { PUBLIC_SUPABASE_URL, PRIVATE_SUPABASE_SERVICE_ROLE as key } from "$env/static/private";\n' };
-  assert.equal(byId(check(makeRepo(svelteStatic)).json, "env-example").pass, false, "SvelteKit $env/static imports count");
+  assert.equal(item(check(makeRepo(svelteStatic)).json, "run.env").points, 0, "SvelteKit $env/static imports count");
   const svelteDynamic = { ...polished, "src/hooks.server.ts": 'import { env } from "$env/dynamic/private";\nconst url = env.DATABASE_URL;\n' };
-  assert.equal(byId(check(makeRepo(svelteDynamic)).json, "env-example").pass, false, "SvelteKit $env/dynamic counts");
+  assert.equal(item(check(makeRepo(svelteDynamic)).json, "run.env").points, 0, "SvelteKit $env/dynamic counts");
   const testsOnly = { ...polished, "src/api.test.ts": "process.env.API_URL = 'http://localhost';\n", "tests/test_app.py": "os.environ['DB_URL'] = 'sqlite://'\n" };
-  assert.equal(byId(check(makeRepo(testsOnly)).json, "env-example").pass, true, "env vars set in tests don't count");
+  assert.equal(item(check(makeRepo(testsOnly)).json, "run.env").points, null, "env vars set in tests don't count");
 });
 
-test("committed dependencies are flagged and not scanned for secrets", () => {
+test("committed dependencies are a safety issue and not scanned for secrets", () => {
   const { json } = check(makeRepo({ ...polished, "node_modules/pkg/index.js": `module.exports = "${fake.aws()}";\n` }));
-  assert.equal(byId(json, "no-vendored").pass, false);
-  assert.match(byId(json, "no-vendored").detail, /node_modules/);
+  assert.match(issue(json, "vendored").detail, /node_modules/);
+  assert.equal(json.safety.pass, false);
+  assert.equal(json.safeToPublish, true);
   assert.deepEqual(json.secrets, []);
 });
 
 test("a hard-coded secret is 'possible', not a blocker", () => {
   const { json } = check(makeRepo({ ...polished, "settings.py": `SESSION_SECRET = "${"q".repeat(24)}"\n` }));
-  const s = json.secrets.find((x) => x.kind === "Hard-coded secret");
-  assert.equal(s.severity, "possible");
-  assert.equal(byId(json, "no-secrets").pass, true);
+  assert.equal(json.secrets.find((x) => x.kind === "Hard-coded secret").severity, "possible");
+  assert.equal(issue(json, "secrets"), undefined);
+});
+
+test("generic commit messages and a short history cost points", () => {
+  const dir = makeRepo(polished);
+  assert.equal(item(check(dir).json, "eng.history").points, 0, "one commit named 'commit 1'");
 });
 
 test("personal emails show up as hints", () => {
   const { json } = check(makeRepo({ ...polished, "contact.md": `Write to ${fake.gmail()}\n` }));
   assert.deepEqual(json.personalDataHints.emailsInFiles, [{ file: "contact.md", emails: [fake.gmail()] }]);
+});
+
+test("keys and certs in tests or docs are 'possible', not blockers; AWS's example key is skipped", () => {
+  const header = ["-----BEGIN", "PRIVATE KEY-----"].join(" ");
+  const { json } = check(makeRepo({ ...polished, "test/certs/server.key": "x\n", "docs/setup.md": `Paste yours:\n${header}\nAWS_KEY=${"AKIA" + "IOSFODNN7EXAMPLE"}\n` }));
+  assert.equal(json.safeToPublish, true);
+  assert.ok(json.secrets.find((x) => x.file === "test/certs/server.key" && x.severity === "possible"));
+  assert.equal(json.secrets.find((x) => x.kind.startsWith("Private key")).severity, "possible");
+  assert.equal(json.secrets.find((x) => x.kind.startsWith("AWS")), undefined);
+});
+
+test("a private-key header used as a placeholder isn't a key", () => {
+  const header = ["-----BEGIN", "PRIVATE KEY-----"].join(" ");
+  const { json } = check(makeRepo({ ...polished, "src/Form.vue": `<input placeholder="${header}">\n` }));
+  assert.equal(json.safeToPublish, true);
+  assert.equal(json.secrets[0].severity, "possible");
 });

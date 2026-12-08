@@ -1,17 +1,26 @@
 # Changelog
 
-## 0.4.1 (2026-12-08)
+## 0.5.0 (2026-12-08)
+
+An honest score. The old one added up checkboxes, so any repo with the basics got 100, and Excalidraw got 59.
+
+### Changed
+- **The score is now five areas of 20 points:** first impression, shows the work, easy to run, engineering and depth. Items are graded in levels, not pass/fail. `check.mjs` measures about 60 points; Claude grades the judgment calls (is the pitch clear, are the screenshots good, does it run from the README alone, are the decisions explained) against written guides, citing evidence, and passes them back with `--review`.
+- **Safety is a gate, not points:** secrets in the history, secret files, `.gitignore` and committed dependencies. A real leak caps the score at 40.
+- **Benchmarks:** `benchmarks.json` holds pinned public repos scored the same way (Documenso 88, Uptime Kuma 81, create-t3-app 76, Novel 75, Excalidraw 73, Screenity 67, Taxonomy 45). The report compares each area with strong personal projects and the best in class. `evals/benchmarks.sh` rebuilds them from stored reviews.
+- **Advice:** the three changes worth the most points, each with the fix, after anything unsafe.
+- My six repos, re-scored: 19–46 before their runs, 75–85 after. The README and gallery show those numbers instead of "100".
+- A new README image: one repo's README before and after a run, with five more repos below, plus a 1280×640 social preview. `docs/brand/gallery.mjs` rebuilds both.
+
+### Fixed
+- Keys meant for browser code (Firebase in a `VITE_` or `NEXT_PUBLIC_` variable) are low severity, and an env file with only such variables isn't a secret file.
+- Keys and certificates in tests, docs and examples, key-header placeholders, and AWS's documented example key no longer block publishing; they're listed as "possible" for a look.
+- The install steps say how to get `ffmpeg` on Linux too.
 
 ### Added
 - Tests and the evals run on Linux in GitHub Actions for every change, with the eval screenshots kept as an artifact.
 - A "Works with" section in the README: the stacks it has run on, what you need, and its limits.
 - An issue form for "Shipshape got stuck on my repo", linked from the README and from the suggestions a plugin install gives.
-
-### Changed
-- A new README image: one repo's README before and after a run, with five more repos below, plus a 1280×640 social preview. `docs/brand/gallery.mjs` rebuilds both.
-
-### Fixed
-- The install steps now say how to get `ffmpeg` on Linux too.
 
 ## 0.4.0 (2026-12-08)
 

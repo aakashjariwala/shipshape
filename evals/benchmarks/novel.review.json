@@ -1,0 +1,38 @@
+{
+ "first.pitch": {
+  "points": 5,
+  "why": "One clear line: a Notion-style editor with AI autocomplete."
+ },
+ "first.look": {
+  "points": 4,
+  "why": "Logo, title, tagline, badges and section links."
+ },
+ "shows.quality": {
+  "points": 4,
+  "why": "Demo videos of the editor in use."
+ },
+ "shows.features": {
+  "points": 2,
+  "why": "No feature list; an intro line and integrations."
+ },
+ "run.works": {
+  "points": 5,
+  "why": "Env vars named with where to get them, then two commands. Not tried."
+ },
+ "eng.code": {
+  "points": 3,
+  "why": "Monorepo with clear packages."
+ },
+ "depth.decisions": {
+  "points": 1,
+  "why": "A tech stack list."
+ },
+ "depth.honest": {
+  "points": 2,
+  "why": "Docs marked WIP; otherwise none."
+ },
+ "depth.context": {
+  "points": 4,
+  "why": "Contributing, credits to contributors, deploy button."
+ }
+}

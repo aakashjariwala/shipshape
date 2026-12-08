@@ -8,7 +8,7 @@
 
 [What you get](#what-you-get) · [Works with](#works-with) · [Install](#install) · [How it works](#how-it-works) · [Changelog](CHANGELOG.md)
 
-<img src="docs/gallery.jpg" alt="Listening Hub's README before a Shipshape run (setup steps only, repo score 57) next to after (title, pitch, badges and a desktop and phone screenshot, score 100), with five more of my repos below, each going from 55–75 to 100" width="100%">
+<img src="docs/gallery.jpg" alt="Listening Hub's README before a Shipshape run (setup steps only, repo score 35) next to after (title, pitch, badges and a desktop and phone screenshot, score 83), with five more of my repos below, each going from 19–46 to 75–85" width="100%">
 
 </div>
 
@@ -20,12 +20,14 @@ I built it for my own repos, where all my best work was private and half of it h
 
 | Repo | Before | After |
 |---|---|---|
-| Listening Hub (Spotify stats) | 19-line text README · score 57 | screenshots, demo GIF, diagram · **100** |
-| Money Hub (personal finance) | no README · score 55 | sample mode with a year of made-up money · **100** |
-| Wellness Hub (health and workouts) | 29-line text README · score 70 | sample mode, real health export untracked · **100** |
-| Life Hub (to-dos from Obsidian) | no README · score 55 | sample mode with made-up tasks · **100** |
-| Common Crumb (bakery pre-orders) | text-only README · score 75 | demo-data script for storefront and admin · **100** |
-| Portfolio site | `create-next-app` boilerplate · score 70 | real README, Next.js security update · **100** |
+| Listening Hub (Spotify stats) | 19-line text README · score 35 | screenshots, demo GIF, diagram · **83** |
+| Money Hub (personal finance) | no README · score 23 | sample mode with a year of made-up money · **82** |
+| Wellness Hub (health and workouts) | 29-line text README · score 39 | sample mode, real health export untracked · **85** |
+| Life Hub (to-dos from Obsidian) | no README · score 19 | sample mode with made-up tasks · **80** |
+| Common Crumb (bakery pre-orders) | text-only README · score 46 | demo-data script for storefront and admin · **80** |
+| Portfolio site | `create-next-app` boilerplate · score 24 | real README, Next.js security update · **75** |
+
+For scale: polished solo projects like [Novel](https://github.com/steven-tey/novel) and [Screenity](https://github.com/alyssaxuu/screenity) score 67–75, and the best repo in the benchmark set, [Documenso](https://github.com/documenso/documenso), scores 88. What's left on mine is engineering: tests and CI, which a README can't add.
 
 ## What you get
 
@@ -33,7 +35,8 @@ I built it for my own repos, where all my best work was private and half of it h
 - **A demo GIF** of the main flow, and an MP4 for LinkedIn or X.
 - **A social preview card** (1280×640) for when the repo link gets shared.
 - **A README** with a pitch, features next to their screenshots, a Mermaid architecture diagram, setup steps and an env var table, each claim checked against the code.
-- **A repo score (0–100)** before and after: README, GitHub metadata, `.gitignore`, `.env.example`, license, and a secrets scan of the **full git history**.
+- **An honest score (0–100)** before and after, in five areas of 20: first impression, shows the work, easy to run, engineering, and depth. The script measures what it can (about 60 points) and Claude grades the rest against a written guide, citing evidence for each grade. You see how you compare with [pinned benchmark repos](skills/shipshape/benchmarks.json) and the three changes worth the most points. A README run usually lands a repo in the 70s or low 80s. Past that takes tests, CI and the reasons behind the build.
+- **A safety check**, separate from the score: secrets in the **full git history**, committed `.env` files and dependencies, `.gitignore`. A real leak caps the score at 40.
 - **A sample mode, if your app needs one.** Apps that read from a database can't be screenshotted honestly without showing real rows. Shipshape adds a mode that only turns on in local dev with no database keys, swaps the Supabase client for an in-memory one full of made-up data, and skips the login. It never turns on in production.
 - **Refresh later.** When the app changes, ask Claude Code to refresh the screenshots. It retakes them with the same setup and leaves your README text alone.
 
@@ -94,7 +97,8 @@ In any repo, ask Claude Code: `/shipshape`, or "make this repo portfolio-ready".
 The scripts also work on their own:
 
 ```bash
-node skills/shipshape/scripts/check.mjs path/to/repo                    # score + secrets scan, JSON
+node skills/shipshape/scripts/check.mjs path/to/repo                    # safety + measured score, JSON
+node skills/shipshape/scripts/check.mjs path/to/repo --review r.json    # with Claude's grades: full score, advice
 node skills/shipshape/scripts/capture.mjs .shipshape/capture.json       # screenshots, GIF, privacy scan
 node skills/shipshape/scripts/capture.mjs .shipshape/capture.json --only=home --no-demo   # retake one page
 ```
@@ -103,7 +107,7 @@ node skills/shipshape/scripts/capture.mjs .shipshape/capture.json --only=home --
 
 ```mermaid
 flowchart LR
-  skill["SKILL.md<br/>(the steps Claude follows)"] --> check["check.mjs<br/>score + history scan"]
+  skill["SKILL.md<br/>(the steps Claude follows)"] --> check["check.mjs<br/>score, benchmarks, history scan"]
   skill --> cfg[".shipshape/capture.json<br/>pages, demo flow, env"]
   cfg --> capture["capture.mjs<br/>Playwright + ffmpeg"]
   capture --> privacy["privacy.mjs<br/>scan every page"]
@@ -112,13 +116,13 @@ flowchart LR
 ```
 
 - **`SKILL.md`** is the playbook: preflight, check the repo, understand the project, plan the capture and check the plan with you, capture and look at every image, write the README, fix the cheap stuff, deliver on a branch, then improve itself.
-- **`check.mjs`** scores the repo and scans the full git history for secrets (Anthropic, OpenAI, Stripe, AWS, GitHub, Supabase service-role keys and more). Read-only.
+- **`check.mjs`** scores the repo in five areas, takes Claude's grades for the judgment calls (`--review`), compares the result with `benchmarks.json` and lists the changes worth the most points. It also scans the full git history for secrets (Anthropic, OpenAI, Stripe, AWS, GitHub, Supabase service-role keys and more), and knows which keys are meant for browser code. Read-only.
 - **`capture.mjs`** starts your app on a free port with env overrides that force sample data, screenshots each page on desktop (1440 wide, 2x) and phone (3x), hides dev overlays, frames everything, records the demo at 2x with each frame's real timing, and makes the GIF and MP4.
 - **`doctor.mjs`** checks the setup before a run (Node, Playwright, Chromium, ffmpeg, git, gh, uncommitted changes) and `--fix` installs the Playwright parts.
 - **`privacy.mjs`** is the screenshot scan. It and `check.mjs` have tests (`npm test` in `skills/shipshape`).
 - **`LESSONS.md`** is how it gets better with use. After each run, Claude fixes small, generic problems in the scripts or the playbook, and notes possible one-offs here. A lesson that comes up twice gets fixed for good. Changes land on a branch, like everything else.
 - **`templates/sample-mode/`** holds the in-memory Supabase client and the data skeleton the sample-mode recipe starts from.
-- **`evals/`** runs the capture on public repos it wasn't built for (Vite + Vue, a static Astro blog, a Flask app with a login), pinned to a commit: `evals/run.sh`.
+- **`evals/`** runs the capture on public repos it wasn't built for (Vite + Vue, a static Astro blog, a Flask app with a login), pinned to a commit: `evals/run.sh`. `evals/benchmarks.sh` re-scores the benchmark repos (Excalidraw, Documenso, Uptime Kuma, create-t3-app, Novel, Screenity, Taxonomy) from their stored reviews.
 
 ## License
 

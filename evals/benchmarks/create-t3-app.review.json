@@ -1,0 +1,38 @@
+{
+ "first.pitch": {
+  "points": 4,
+  "why": "Clear one-liner, but assumes you know the T3 Stack."
+ },
+ "first.look": {
+  "points": 4,
+  "why": "Logo, title, tagline, one command and a video."
+ },
+ "shows.quality": {
+  "points": 3,
+  "why": "A video thumbnail, no screenshots (it's a CLI)."
+ },
+ "shows.features": {
+  "points": 2,
+  "why": "The stack is a list of names."
+ },
+ "run.works": {
+  "points": 6,
+  "why": "One command per package manager. Not tried."
+ },
+ "eng.code": {
+  "points": 3,
+  "why": "Clear CLI structure."
+ },
+ "depth.decisions": {
+  "points": 5,
+  "why": "The axioms explain the opinions behind it."
+ },
+ "depth.honest": {
+  "points": 2,
+  "why": "Says plainly what it is not."
+ },
+ "depth.context": {
+  "points": 4,
+  "why": "Community, contributors, who built it."
+ }
+}

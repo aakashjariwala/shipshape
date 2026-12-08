@@ -1,0 +1,38 @@
+{
+ "first.pitch": {
+  "points": 5,
+  "why": "Says what it is, the style and the privacy angle in one sentence, with a link to try it."
+ },
+ "first.look": {
+  "points": 4,
+  "why": "Banner, links row and badges; looks like a product page."
+ },
+ "shows.quality": {
+  "points": 3,
+  "why": "One banner image; no screenshots of features in use."
+ },
+ "shows.features": {
+  "points": 3,
+  "why": "Every feature is a short line about what you can do."
+ },
+ "run.works": {
+  "points": 6,
+  "why": "Quick start covers the npm package; the app itself runs from the docs. Not tried."
+ },
+ "eng.code": {
+  "points": 3,
+  "why": "Monorepo with clear packages."
+ },
+ "depth.decisions": {
+  "points": 1,
+  "why": "Decisions live on the docs site, not here."
+ },
+ "depth.honest": {
+  "points": 1,
+  "why": "No status or roadmap in the README."
+ },
+ "depth.context": {
+  "points": 4,
+  "why": "Contributing, integrations, sponsors, community links."
+ }
+}

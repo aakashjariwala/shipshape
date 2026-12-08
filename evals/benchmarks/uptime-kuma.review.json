@@ -1,0 +1,38 @@
+{
+ "first.pitch": {
+  "points": 4,
+  "why": "One plain line: an easy-to-use self-hosted monitoring tool."
+ },
+ "first.look": {
+  "points": 4,
+  "why": "Logo, title, badges and a live demo link up top."
+ },
+ "shows.quality": {
+  "points": 4,
+  "why": "A screenshot of the dashboard and a More Screenshots section."
+ },
+ "shows.features": {
+  "points": 2,
+  "why": "A bare list of capabilities."
+ },
+ "run.works": {
+  "points": 7,
+  "why": "Docker, Docker Compose and non-Docker installs with requirements and versions."
+ },
+ "eng.code": {
+  "points": 3,
+  "why": "Clear server and frontend folders."
+ },
+ "depth.decisions": {
+  "points": 2,
+  "why": "A short Motivation section."
+ },
+ "depth.honest": {
+  "points": 3,
+  "why": "What's Next links the roadmap."
+ },
+ "depth.context": {
+  "points": 4,
+  "why": "Contributing, sponsors, discussion and translation guides."
+ }
+}
