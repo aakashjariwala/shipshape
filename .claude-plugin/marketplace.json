@@ -1,6 +1,9 @@
 {
   "name": "shipshape",
-  "owner": { "name": "Aakash Jariwala" },
+  "description": "Shipshape: make any repo portfolio-ready with Claude Code.",
+  "owner": {
+    "name": "Aakash Jariwala"
+  },
   "plugins": [
     {
       "name": "shipshape",

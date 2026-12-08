@@ -37,6 +37,7 @@ I built it for my own repos, where all my best work was private and half of it h
 
 ## Safe by default
 
+- **You see the plan first.** Before it starts your app, it tells you how it will run it, which pages it will capture, what the demo does and what it will change in the repo, and waits for your yes.
 - **Never your real data.** It runs the app in sample mode, and refuses to screenshot a server it didn't start.
 - **Every screenshot is scanned.** The text on each page and each demo step is checked for emails, phone numbers, card numbers and endings, street addresses, ID numbers, API tokens and health terms (medications, substances, diagnoses). Anything it finds has to be fixed before the images are used. Fictional values (`example.com`, `555` numbers) pass.
 - **You stay in charge of GitHub.** It works on a new branch, never pushes to your default branch, never changes visibility, and asks before pushing or opening a PR.
@@ -58,7 +59,13 @@ git clone https://github.com/aakashjariwala/shipshape.git ~/Code/shipshape
 ln -s ~/Code/shipshape/skills/shipshape ~/.claude/skills/shipshape
 ```
 
-Needs Node 20+, and `ffmpeg` for the GIF (`brew install ffmpeg`). Playwright installs on first run.
+Needs Node 20+, git, and `ffmpeg` for the GIF (`brew install ffmpeg`). The GitHub CLI (`gh`, signed in) is optional: without it the score skips the GitHub settings.
+
+The first run installs Playwright and headless Chromium (about 210 MB) into the skill folder. To set up ahead of time, or to see what's missing:
+
+```bash
+node skills/shipshape/scripts/doctor.mjs . --fix
+```
 
 ## Use
 
@@ -84,10 +91,11 @@ flowchart LR
   skill --> readme["README.md<br/>on a new branch"]
 ```
 
-- **`SKILL.md`** is the playbook: check the repo, understand the project, plan the capture, capture and look at every image, write the README, fix the cheap stuff, deliver on a branch, then improve itself.
+- **`SKILL.md`** is the playbook: preflight, check the repo, understand the project, plan the capture and check the plan with you, capture and look at every image, write the README, fix the cheap stuff, deliver on a branch, then improve itself.
 - **`check.mjs`** scores the repo and scans the full git history for secrets (Anthropic, OpenAI, Stripe, AWS, GitHub, Supabase service-role keys and more). Read-only.
 - **`capture.mjs`** starts your app on a free port with env overrides that force sample data, screenshots each page on desktop (1440 wide, 2x) and phone (3x), hides dev overlays, frames everything, records the demo at 2x with each frame's real timing, and makes the GIF and MP4.
-- **`privacy.mjs`** is the screenshot scan, with tests (`npm test` in `skills/shipshape`).
+- **`doctor.mjs`** checks the setup before a run (Node, Playwright, Chromium, ffmpeg, git, gh, uncommitted changes) and `--fix` installs the Playwright parts.
+- **`privacy.mjs`** is the screenshot scan. It and `check.mjs` have tests (`npm test` in `skills/shipshape`).
 - **`LESSONS.md`** is how it gets better with use. After each run, Claude fixes small, generic problems in the scripts or the playbook, and notes possible one-offs here. A lesson that comes up twice gets fixed for good. Changes land on a branch, like everything else.
 - **`templates/sample-mode/`** holds the in-memory Supabase client and the data skeleton the sample-mode recipe starts from.
 - **`evals/`** runs the capture on public repos it wasn't built for (Vite + Vue, a static Astro blog, a Flask app with a login), pinned to a commit: `evals/run.sh`.

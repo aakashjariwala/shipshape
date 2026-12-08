@@ -20,11 +20,11 @@ Scripts live in this skill's folder (the base directory shown when this skill lo
 
 ## Steps
 
-### 0. Setup (first run only)
-If `$SKILL/node_modules` is missing: `npm install --prefix "$SKILL"` then `npx --prefix "$SKILL" playwright install chromium`. GIFs need `ffmpeg`. If `which ffmpeg` finds nothing, tell the user how to get it (`brew install ffmpeg` on macOS) and carry on without the GIF.
+### 0. Preflight
+Run `node "$SKILL/scripts/doctor.mjs" . --fix`. It installs Playwright and Chromium into the skill folder if they're missing (the first run takes a minute) and checks the rest. On `FAIL`, stop and tell the user the `fix:` line. On `warn`, carry on and mention it once: no `ffmpeg` means no GIF or MP4, no signed-in `gh` means the GitHub part of the score is skipped, and uncommitted changes should be committed or stashed first (ask before touching them).
 
 ### 1. Check the repo
-Run `node "$SKILL/scripts/check.mjs" .` and keep the JSON. This is the **before** score. If `safeToPublish` is false, or `secrets` lists anything with severity `high`, put that first in your report.
+Run `node "$SKILL/scripts/check.mjs" .` and keep the JSON. This is the **before** score. If `github` starts with `skipped`, the score leaves out the GitHub settings: say so when you report it. If `safeToPublish` is false, or `secrets` lists anything with severity `high`, put that first in your report.
 
 ### 2. Understand the project
 Read the existing README, `package.json` (or the equivalent), the main entry points and routes, `.env.example`, `AGENTS.md` / `CLAUDE.md`, and `git log --oneline | head -40`. Work out:
@@ -34,7 +34,7 @@ Read the existing README, `package.json` (or the equivalent), the main entry poi
 - how to run it locally, and **how to run it with sample data** (look for no-keys fallbacks, seed scripts, `data/*.json`, a demo mode, MSW mocks). If there's none, see **Adding a sample mode**
 - the live URL if there is one (`gh repo view --json homepageUrl`, Vercel/Netlify config, README links)
 
-Ask the user at most 2 short questions, and only if you can't infer the answer. Usually: who's the audience (employers looking at a portfolio, or developers who'll use it), and is there a live URL.
+Don't ask anything yet. Questions you can't answer from the repo (at most 2, usually: who's the audience, employers or developers, and is there a live URL) go in the plan check at the end of step 3.
 
 ### 3. Plan the capture
 Read `$SKILL/LESSONS.md` first: it holds what earlier runs got wrong.
@@ -77,6 +77,14 @@ Write `.shipshape/capture.json` (and make sure `.shipshape/` is in `.gitignore`)
 - Flow steps (also usable in a page's `before`): `goto`, `wait`, `click`, `hover`, `type: [selector, text]`, `fill: [selector, value]` (sets it at once; use for date and time inputs), `select: [selector, option value]`, `upload: [selector, file path from the repo root]`, `press`, `scroll` (+`duration`), `scrollTo` (+`offset`: px of space left above the element, default 80), and `{ "if": selector, "then": [steps] }` to run steps only when something is showing (e.g. log in to a local admin with a test password from the env you set, only when the login form is there); any step can add `after` (ms). Click by `href`, id or `data-*` attribute where you can; `text=` selectors break when the copy changes. Aim for 8–15 seconds showing the main thing the app does. No login screens, no long waits.
 - `privacy.allow`: text the scan may ignore, as plain strings or `"/regex/"`, e.g. `{ "privacy": { "allow": ["me@mysite.dev"] } }`. Only with the user's yes.
 - Theme: the default is a dark violet/teal gradient. If the app has a strong brand color, pick a background that fits it.
+
+**Check the plan with the user before running anything.** One short message, 8 lines at most:
+- how it will run: the start command, and where the sample data comes from (existing demo mode, a seed script in `.shipshape/`, or a sample mode you'd add to the app's code)
+- the pages to capture and the demo flow, one line each
+- what changes in the repo: a new branch with the README and `docs/readme/` images, the `.gitignore` and `.env.example` fixes, and any app code (sample mode) as its own commit
+- your questions from step 2, if any
+
+Wait for a yes, and take any changes into the config. Skip this only for a refresh, or when the user already said to go ahead without asking.
 
 ### 4. Capture
 Run `node "$SKILL/scripts/capture.mjs" .shipshape/capture.json`. Then **look at every image it lists** (Read the PNGs). Check for: error pages, loading spinners, empty states, cookie banners, dev overlays (the Next.js "N" badge or error toast), and any personal data. Read the `privacy` list in the output too: it catches text you might miss, but not numbers in charts or text inside images, so it doesn't replace looking. Fix the config (selectors, waits, `before` steps, env) and run again until every image is good and `privacy` is empty. Delete images you won't use.
@@ -122,7 +130,7 @@ Every run should leave the skill a little better. After delivering, spend a minu
    - **Promote it** if `LESSONS.md` already has it: fix it in a script or this file, then move the line to the Promoted list.
    - **Skip it** if it was about that repo only.
 3. Keep this file tight. When you add a line, look for one to cut or merge.
-4. Commit in the Shipshape repo (`git -C "$SKILL" rev-parse --show-toplevel`) on a branch, never its default branch: `git switch -c improve/<date>` unless you're already on a non-default branch. Never put repo names, personal data or secrets in the skill. Tell the user in one or two lines what changed in the skill, and ask before pushing.
+4. If `$SKILL` isn't inside a git repo (installed as a plugin), don't edit it: end your report with the fixes as suggestions the user can send to the Shipshape repo as an issue. Otherwise, commit in the Shipshape repo (`git -C "$SKILL" rev-parse --show-toplevel`) on a branch, never its default branch: `git switch -c improve/<date>` unless you're already on a non-default branch. Never put repo names, personal data or secrets in the skill. Tell the user in one or two lines what changed in the skill, and ask before pushing.
 
 If nothing went wrong, say so and skip the commit.
 
