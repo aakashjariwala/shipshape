@@ -79,7 +79,7 @@ git clone https://github.com/aakashjariwala/shipshape.git ~/Code/shipshape
 ln -s ~/Code/shipshape/skills/shipshape ~/.claude/skills/shipshape
 ```
 
-Needs Node 20+, git, and `ffmpeg` for the GIF (`brew install ffmpeg`). The GitHub CLI (`gh`, signed in) is optional: without it the score skips the GitHub settings.
+Needs Node 20+, git, and `ffmpeg` for the GIF (`brew install ffmpeg` on macOS, `sudo apt install ffmpeg` on Debian or Ubuntu). The GitHub CLI (`gh`, signed in) is optional: without it the score skips the GitHub settings.
 
 The first run installs Playwright and headless Chromium (about 210 MB) into the skill folder. To set up ahead of time, or to see what's missing:
 
@@ -119,7 +119,6 @@ flowchart LR
 - **`LESSONS.md`** is how it gets better with use. After each run, Claude fixes small, generic problems in the scripts or the playbook, and notes possible one-offs here. A lesson that comes up twice gets fixed for good. Changes land on a branch, like everything else.
 - **`templates/sample-mode/`** holds the in-memory Supabase client and the data skeleton the sample-mode recipe starts from.
 - **`evals/`** runs the capture on public repos it wasn't built for (Vite + Vue, a static Astro blog, a Flask app with a login), pinned to a commit: `evals/run.sh`.
-
 
 ## License
 

@@ -1,6 +1,6 @@
 {
   "name": "shipshape",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Make any repo portfolio-ready: real screenshots, a demo GIF, a polished README and a repo health check, delivered on a branch.",
   "author": { "name": "Aakash Jariwala" },
   "license": "MIT",
