@@ -48,10 +48,10 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: skills/shipshape/package-lock.json
-      # microblog pins 2023 packages that have wheels up to Python 3.12.
+      # microblog pins 2023 packages (multidict 6.0.4) with wheels only up to Python 3.11.
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.11"
       - name: Install ffmpeg
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - run: npm ci
