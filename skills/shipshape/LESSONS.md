@@ -19,6 +19,14 @@ Rules for this file:
 
 ## Promoted (kept short, for history)
 
+- 2026-12-07 (trial runs on unseen Vite/Vue, Astro and Flask repos):
+  - `astro dev` sent itself to the background and the run failed with "server exited early". `capture.mjs` now says what happened and how to stop it; `SKILL.md` step 3 covers foreground commands, `build && preview` for static sites, package managers and seeded logins for server-rendered apps.
+  - `astro preview` listens on `::1` only, so the IPv4 port check missed it. `capture.mjs` now checks both.
+  - Vue DevTools and Astro's toolbar showed in screenshots. Both are now hidden with the other dev overlays (plus Nuxt, Svelte inspector, TanStack Query).
+  - A scroll on a page too short to scroll left a still stretch in the GIF. `capture.mjs` now warns about it.
+  - A slow scroll over a text-heavy page pushed the GIF past 8 MB. The size warning now names that cause.
+  - `check.mjs` flagged Vite and Astro built-ins (`BASE_URL`, `MODE`, `DEV`, `PROD`, `SSR`, `SITE`) as undocumented env vars. They're now treated as standard.
+
 - 2026-12-07: in a copy of a team project, `check.mjs` scored the team's original repo, because gh's default remote was `upstream`. It now reads the repo `origin` points to. Pass `-R owner/repo` to every `gh` command in such repos.
 - 2026-12-07: `check.mjs` missed a Mapbox token that GitHub then blocked. It now reports Mapbox tokens (public ones as low).
 - 2026-12-07: a demo flow broke when a button's text changed. `SKILL.md` step 3 now says to click by `href`, id or `data-*`.

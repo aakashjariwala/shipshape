@@ -68,7 +68,8 @@ if (gh) {
 
 // ------------------------------------------------------------ hygiene
 // Config the app reads from the environment. Standard ones (NODE_ENV, PATH…) and template folders don't count.
-const STD_ENV = /^(NODE_ENV|PATH|HOME|CI|PORT|TZ|PWD|SHELL|USER|TMPDIR|LANG|DEBUG|NEXT_RUNTIME|VERCEL(_\w+)?)$/;
+// Standard variables plus the built-ins Vite and Astro put on import.meta.env, which nobody sets by hand.
+const STD_ENV = /^(NODE_ENV|PATH|HOME|CI|PORT|TZ|PWD|SHELL|USER|TMPDIR|LANG|DEBUG|NEXT_RUNTIME|VERCEL(_\w+)?|BASE_URL|MODE|DEV|PROD|SSR|SITE|ASSETS_PREFIX)$/;
 const envNames = (src) => [...src.matchAll(/process\.env\.([A-Za-z_]\w*)|process\.env\[["']([A-Za-z_]\w*)["']\]|import\.meta\.env\.([A-Za-z_]\w*)|os\.environ(?:\.get)?\(?\[?["']([A-Za-z_]\w*)|getenv\(["']([A-Za-z_]\w*)/g)].map((m) => m.slice(1).find(Boolean));
 const usesEnv = tracked.some((f) => /\.(m?[jt]sx?|py|rb|go)$/.test(f) && !/node_modules|(^|\/)templates?\//.test(f) && !VENDORED.test(f) && envNames(read(f)).some((n) => !STD_ENV.test(n)));
 const envExample = tracked.find((f) => /(^|\/)\.env\.(example|sample|template)$/.test(f));

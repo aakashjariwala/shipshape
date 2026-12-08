@@ -51,7 +51,12 @@ if (only && pagesToTake.length !== only.length) fail(`--only names a page that i
 
 // Elements hidden in every screenshot and recording: dev overlays plus anything
 // listed in cfg.hide (sample-data banners, cookie notices).
-const hideCss = ["nextjs-portal", "#__next-build-watcher", "vite-error-overlay", ...(cfg.hide ?? [])]
+const DEV_OVERLAYS = [
+  "nextjs-portal", "#__next-build-watcher", "vite-error-overlay", // Next.js, Vite
+  "#__vue-devtools-container__", "#vue-inspector-container", "#nuxt-devtools-container", // Vue, Nuxt
+  "astro-dev-toolbar", "#svelte-inspector-host", ".tsqd-parent-container", // Astro, Svelte, TanStack Query
+];
+const hideCss = [...DEV_OVERLAYS, ...(cfg.hide ?? [])]
   .map((sel) => `${sel}{display:none!important}`)
   .join("\n");
 async function prepareContext(ctx) {
@@ -99,7 +104,18 @@ async function startServer(start) {
   child.on("exit", (code, sig) => fs.appendFileSync(logFile, `\n[shipshape] server exited: code ${code} signal ${sig}\n`));
   const deadline = Date.now() + (start.timeoutMs ?? 120_000);
   while (Date.now() < deadline) {
-    if (child.exitCode !== null) fail(`Server exited early:\n${log.slice(-2000)}`);
+    if (child.exitCode !== null) {
+      // Some dev servers detach and exit 0 (Astro does when it detects an AI agent). The server then
+      // keeps running on the port, outside Shipshape's control, so say so instead of "exited early".
+      if (child.exitCode === 0 && (await portInUse(port))) {
+        fail(
+          `"${start.command}" started the server in the background and exited, so Shipshape can't manage or stop it. ` +
+            `It is still running on port ${port}: stop it (for Astro, \`astro dev stop\` or \`astro preview stop\`), then use a command that stays in the foreground ` +
+            `(for Astro 7+, add --ignore-lock).\n${log.slice(-1000)}`,
+        );
+      }
+      fail(`Server exited early:\n${log.slice(-2000)}`);
+    }
     try {
       await fetch(baseUrl, { redirect: "manual" });
       return child;
@@ -118,12 +134,15 @@ function stopServer(child) {
   } catch {}
 }
 
-function portInUse(port) {
-  return new Promise((resolve) => {
-    const s = net.connect({ port, host: "127.0.0.1" });
-    s.once("connect", () => (s.destroy(), resolve(true)));
-    s.once("error", () => resolve(false));
-  });
+// Check IPv4 and IPv6: some servers (Astro preview, Vite on newer Node) listen on ::1 only.
+async function portInUse(port) {
+  const tryHost = (host) =>
+    new Promise((resolve) => {
+      const s = net.connect({ port, host });
+      s.once("connect", () => (s.destroy(), resolve(true)));
+      s.once("error", () => resolve(false));
+    });
+  return (await tryHost("127.0.0.1")) || (await tryHost("::1"));
 }
 
 // ---------------------------------------------------------------- screenshots
@@ -387,7 +406,7 @@ async function recordDemo(browser) {
   result.demoFrames = frames.length;
   const mb = fs.statSync(gif).size / 1e6;
   result.gifMB = Number(mb.toFixed(1));
-  if (mb > GIF_MAX_MB) result.warnings.push(`demo.gif is ${mb.toFixed(1)} MB even at ${result.gifFps} fps. Shorten the flow or cut long scrolls.`);
+  if (mb > GIF_MAX_MB) result.warnings.push(`demo.gif is ${mb.toFixed(1)} MB even at ${result.gifFps} fps. Long scrolls over text-heavy pages are the usual cause (every pixel changes each frame): scroll less or faster, or cut that step. For drifting backgrounds, set reducedMotion.`);
 }
 
 // GIF defaults: wide enough to stay sharp in a README column, smooth enough that scrolling doesn't stutter.
@@ -443,9 +462,21 @@ async function runStep(page, s) {
 async function smoothScroll(page, dy, ms) {
   const steps = Math.max(1, Math.round(ms / 16));
   await page.mouse.move(640, 400);
+  // Total scroll offset of the page and every scrollable box under the mouse.
+  const offset = () =>
+    page.evaluate(() => {
+      let total = window.scrollY;
+      for (let el = document.elementFromPoint(640, 400); el; el = el.parentElement) total += el.scrollTop;
+      return total;
+    });
+  const before = await offset().catch(() => null);
   for (let i = 0; i < steps; i++) {
     await page.mouse.wheel(0, dy / steps);
     await page.waitForTimeout(16);
+  }
+  const after = await offset().catch(() => null);
+  if (before !== null && after !== null && Math.abs(after - before) < 5) {
+    result.warnings.push(`A scroll of ${dy}px on ${page.url()} didn't move the page (it may be too short). The demo shows a still frame there: drop that step.`);
   }
 }
 
