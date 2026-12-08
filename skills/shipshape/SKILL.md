@@ -131,7 +131,7 @@ Every run should leave the skill a little better. After delivering, spend a minu
    - **Promote it** if `LESSONS.md` already has it: fix it in a script or this file, then move the line to the Promoted list.
    - **Skip it** if it was about that repo only.
 3. Keep this file tight. When you add a line, look for one to cut or merge.
-4. If `$SKILL` isn't inside a git repo (installed as a plugin), don't edit it: end your report with the fixes as suggestions the user can send to the Shipshape repo as an issue. Otherwise, commit in the Shipshape repo (`git -C "$SKILL" rev-parse --show-toplevel`) on a branch, never its default branch: `git switch -c improve/<date>` unless you're already on a non-default branch. Never put repo names, personal data or secrets in the skill. Tell the user in one or two lines what changed in the skill, and ask before pushing.
+4. If `$SKILL` isn't inside a git repo (installed as a plugin), don't edit it: end your report with the fixes as suggestions the user can send as an issue: https://github.com/aakashjariwala/shipshape/issues/new?template=stuck.yml Otherwise, commit in the Shipshape repo (`git -C "$SKILL" rev-parse --show-toplevel`) on a branch, never its default branch: `git switch -c improve/<date>` unless you're already on a non-default branch. Never put repo names, personal data or secrets in the skill. Tell the user in one or two lines what changed in the skill, and ask before pushing.
 
 If nothing went wrong, say so and skip the commit.
 

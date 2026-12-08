@@ -44,7 +44,9 @@ names=("$@"); [ ${#names[@]} -gt 0 ] || names=(vitesse astro-paper microblog)
 status=0
 for name in "${names[@]}"; do
   echo "== $name"
-  setup "$name"
+  # Run setup as its own job so set -e still applies inside it, and one broken
+  # install marks that eval FAILED instead of stopping the others.
+  ( setup "$name" ) & if ! wait $!; then echo "   FAILED (setup)"; status=1; continue; fi
   if (cd "$EVAL_DIR/$name" && node "$CAPTURE" .shipshape/capture.json > .shipshape/eval-result.json); then
     node -e 'const r=require(process.argv[1]); console.log(`   ${r.files.length} files, gif ${r.gifMB} MB, ${r.warnings.length} warnings, ${r.privacy.length} privacy hits`); for (const w of r.warnings) console.log("   ! " + w)' "$EVAL_DIR/$name/.shipshape/eval-result.json"
   else

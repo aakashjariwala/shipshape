@@ -1,0 +1,56 @@
+name: Shipshape got stuck on my repo
+description: A run failed, stalled, or made screenshots or a README that weren't right.
+title: "Stuck: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting it. Every report like this becomes a fix or a line in `LESSONS.md`.
+        **Don't paste secrets, tokens or screenshots that show personal data.**
+  - type: input
+    id: stack
+    attributes:
+      label: Stack
+      description: Framework, language and anything unusual (monorepo, several hosts, Docker, a login).
+      placeholder: "Next.js 16 + Supabase, pnpm monorepo"
+    validations:
+      required: true
+  - type: dropdown
+    id: step
+    attributes:
+      label: Where did it stop or go wrong?
+      options:
+        - Setup (doctor.mjs)
+        - Repo check (check.mjs)
+        - Running the app or the sample mode
+        - Screenshots or the demo GIF (capture.mjs)
+        - The privacy scan
+        - The README
+        - Delivering the branch
+        - Somewhere else
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What Shipshape said or did, and what you expected instead. Paste error output and the `warnings` list from `capture.mjs` if there is one.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: suggestions
+    attributes:
+      label: Shipshape's own suggestions
+      description: If you installed it as a plugin, the end of its report lists fixes it couldn't make itself. Paste them here.
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of doctor.mjs
+      description: "Run `node <skill folder>/scripts/doctor.mjs .` in your repo and paste the result."
+      render: text
+  - type: input
+    id: os
+    attributes:
+      label: OS and Shipshape version
+      placeholder: "macOS 26, Shipshape 0.4.0"
