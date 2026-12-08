@@ -1,0 +1,64 @@
+{
+  "name": "Vitesse",
+  "start": {
+    "command": "./node_modules/.bin/vite --port 3171 --strictPort",
+    "port": 3171
+  },
+  "baseUrl": "http://localhost:3171",
+  "displayUrl": "vitesse.netlify.app",
+  "colorScheme": "dark",
+  "outDir": "docs/readme",
+  "hero": "home",
+  "pages": [
+    {
+      "name": "home",
+      "path": "/",
+      "waitFor": "main"
+    },
+    {
+      "name": "hi",
+      "path": "/hi/Ada",
+      "waitFor": "main"
+    },
+    {
+      "name": "about",
+      "path": "/about",
+      "waitFor": "main"
+    }
+  ],
+  "flow": [
+    {
+      "goto": "/"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "type": [
+        "#input",
+        "Ada"
+      ],
+      "after": 500
+    },
+    {
+      "press": "Enter",
+      "after": 1500
+    },
+    {
+      "goto": "/about",
+      "after": 1200
+    },
+    {
+      "wait": 800
+    }
+  ],
+  "social": {
+    "title": "Vitesse",
+    "tagline": "Opinionated Vite + Vue starter template.",
+    "tags": [
+      "Vue 3",
+      "Vite",
+      "UnoCSS"
+    ]
+  }
+}

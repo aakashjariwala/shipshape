@@ -90,8 +90,9 @@ flowchart LR
 - **`privacy.mjs`** is the screenshot scan, with tests (`npm test` in `skills/shipshape`).
 - **`LESSONS.md`** is how it gets better with use. After each run, Claude fixes small, generic problems in the scripts or the playbook, and notes possible one-offs here. A lesson that comes up twice gets fixed for good. Changes land on a branch, like everything else.
 - **`templates/sample-mode/`** holds the in-memory Supabase client and the data skeleton the sample-mode recipe starts from.
+- **`evals/`** runs the capture on public repos it wasn't built for (Vite + Vue, a static Astro blog, a Flask app with a login), pinned to a commit: `evals/run.sh`.
 
-Built and tested on Next.js apps (App Router, Supabase, Vercel or Cloudflare). CLIs and libraries get a README with real usage output instead of screenshots.
+Built on Next.js apps (App Router, Supabase, Vercel or Cloudflare) and tested on Vite, Astro and Flask. CLIs and libraries get a README with real usage output instead of screenshots.
 
 ## License
 

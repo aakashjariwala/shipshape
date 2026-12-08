@@ -1,0 +1,64 @@
+{
+  "name": "AstroPaper",
+  "start": {
+    "command": "./node_modules/.bin/astro build && ./node_modules/.bin/pagefind --site dist && node copy-pagefind.mjs && ./node_modules/.bin/astro preview --port 3172 --ignore-lock",
+    "port": 3172,
+    "timeoutMs": 180000
+  },
+  "baseUrl": "http://localhost:3172",
+  "displayUrl": "astro-paper.pages.dev",
+  "colorScheme": "light",
+  "outDir": "docs/readme",
+  "hero": "home",
+  "pages": [
+    {
+      "name": "home",
+      "path": "/",
+      "waitFor": "main"
+    },
+    {
+      "name": "post",
+      "path": "/posts/how-to-add-latex-equations-in-blog-posts",
+      "waitFor": "article"
+    },
+    {
+      "name": "tags",
+      "path": "/tags",
+      "waitFor": "main"
+    },
+    {
+      "name": "search",
+      "path": "/search",
+      "waitFor": "main",
+      "mobile": false
+    }
+  ],
+  "flow": [
+    {
+      "goto": "/"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "click": "main a[href*='/posts/']",
+      "after": 1500
+    },
+    {
+      "scroll": 600,
+      "duration": 1200
+    },
+    {
+      "wait": 1000
+    }
+  ],
+  "social": {
+    "title": "AstroPaper",
+    "tagline": "A minimal, accessible and SEO-friendly Astro blog theme.",
+    "tags": [
+      "Astro",
+      "TypeScript",
+      "Tailwind"
+    ]
+  }
+}

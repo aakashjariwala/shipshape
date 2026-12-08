@@ -1,0 +1,203 @@
+{
+  "name": "Microblog",
+  "start": {
+    "command": ".shipshape/venv/bin/flask run --port 3173",
+    "port": 3173,
+    "env": {
+      "DATABASE_URL": "sqlite:///__REPO__/.shipshape/demo.db",
+      "FLASK_DEBUG": "0",
+      "ELASTICSEARCH_URL": "",
+      "MAIL_SERVER": ""
+    }
+  },
+  "baseUrl": "http://localhost:3173",
+  "displayUrl": "microblog.example",
+  "colorScheme": "light",
+  "outDir": "docs/readme",
+  "hero": "home",
+  "pages": [
+    {
+      "name": "home",
+      "path": "/index",
+      "waitFor": "body",
+      "before": [
+        {
+          "if": "#username",
+          "then": [
+            {
+              "fill": [
+                "#username",
+                "demo"
+              ]
+            },
+            {
+              "fill": [
+                "#password",
+                "demo-password"
+              ]
+            },
+            {
+              "click": "#submit",
+              "after": 1200
+            }
+          ]
+        },
+        {
+          "goto": "/index"
+        }
+      ]
+    },
+    {
+      "name": "explore",
+      "path": "/explore",
+      "waitFor": "body",
+      "before": [
+        {
+          "if": "#username",
+          "then": [
+            {
+              "fill": [
+                "#username",
+                "demo"
+              ]
+            },
+            {
+              "fill": [
+                "#password",
+                "demo-password"
+              ]
+            },
+            {
+              "click": "#submit",
+              "after": 1200
+            }
+          ]
+        },
+        {
+          "goto": "/explore"
+        }
+      ]
+    },
+    {
+      "name": "profile",
+      "path": "/user/maya",
+      "waitFor": "body",
+      "before": [
+        {
+          "if": "#username",
+          "then": [
+            {
+              "fill": [
+                "#username",
+                "demo"
+              ]
+            },
+            {
+              "fill": [
+                "#password",
+                "demo-password"
+              ]
+            },
+            {
+              "click": "#submit",
+              "after": 1200
+            }
+          ]
+        },
+        {
+          "goto": "/user/maya"
+        }
+      ]
+    },
+    {
+      "name": "messages",
+      "path": "/messages",
+      "waitFor": "body",
+      "before": [
+        {
+          "if": "#username",
+          "then": [
+            {
+              "fill": [
+                "#username",
+                "demo"
+              ]
+            },
+            {
+              "fill": [
+                "#password",
+                "demo-password"
+              ]
+            },
+            {
+              "click": "#submit",
+              "after": 1200
+            }
+          ]
+        },
+        {
+          "goto": "/messages"
+        }
+      ],
+      "mobile": false
+    }
+  ],
+  "flow": [
+    {
+      "goto": "/auth/login"
+    },
+    {
+      "if": "#username",
+      "then": [
+        {
+          "fill": [
+            "#username",
+            "demo"
+          ]
+        },
+        {
+          "fill": [
+            "#password",
+            "demo-password"
+          ]
+        },
+        {
+          "click": "#submit",
+          "after": 1200
+        }
+      ]
+    },
+    {
+      "goto": "/index",
+      "after": 800
+    },
+    {
+      "type": [
+        "#post",
+        "Shipped my first Flask app today!"
+      ],
+      "after": 400
+    },
+    {
+      "click": "#submit",
+      "after": 1500
+    },
+    {
+      "click": "a[href='/explore']",
+      "after": 1500
+    },
+    {
+      "click": "a[href='/user/maya']",
+      "after": 1500
+    }
+  ],
+  "social": {
+    "title": "Microblog",
+    "tagline": "The Flask Mega-Tutorial app: posts, followers, messages.",
+    "tags": [
+      "Flask",
+      "SQLAlchemy",
+      "Bootstrap"
+    ]
+  }
+}
