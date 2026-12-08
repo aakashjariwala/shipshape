@@ -18,3 +18,16 @@ Each run clones into `$EVAL_DIR` (default `~/.cache/shipshape-evals`) with pushi
 A pass means: the run finishes, every page lists an image, `privacy` is empty, and there are no warnings you didn't expect. Then open the images: the script can't tell a good screenshot from a loading spinner.
 
 To add an eval, pick a public repo with a stack the set doesn't cover yet, get Shipshape working on it, then add its config here and a line to `repo_url` and `setup` in `run.sh`.
+
+## End to end
+
+`run.sh` tests the scripts. `e2e.sh` tests the whole skill the way a new user meets it: a headless Claude Code session in a repo you've cloned, with only this checkout's plugin loaded (no personal settings, skills or CLAUDE.md), pushing and GitHub writes blocked.
+
+```bash
+git clone https://github.com/<owner>/<repo>.git /tmp/try && git -C /tmp/try remote set-url --push origin DISABLED-no-push
+evals/e2e.sh /tmp/try "/shipshape"                    # stops at the plan check
+evals/e2e.sh /tmp/try "Yes, go ahead." <session-id>   # the full run
+```
+
+A full run costs about $2–4 of usage. Read the final message, look at `docs/readme/`, and turn what went wrong into fixes. Repos it has been through: a SvelteKit + Supabase SaaS template and a Next.js + Supabase Turborepo monorepo on two hosts.
+

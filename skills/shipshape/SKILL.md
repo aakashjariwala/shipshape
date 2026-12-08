@@ -17,6 +17,7 @@ Scripts live in this skill's folder (the base directory shown when this skill lo
 - **Never push to the default branch, change repo visibility or edit GitHub settings** (description, topics, homepage, social image). Do the work on a new branch, then *suggest* those settings with the exact `gh` commands and let the user say yes.
 - **Never print a full secret.** The check script shows previews only. Keep it that way.
 - Ask before pushing the branch or opening a PR.
+- **Don't skip the repo's checks.** If a commit hook or CI step fails for a reason that isn't your change, ask before using `--no-verify`, and say what fails and how to fix it.
 
 ## Steps
 
@@ -67,13 +68,13 @@ Write `.shipshape/capture.json` (and make sure `.shipshape/` is in `.gitignore`)
 
 - Use `http://localhost:<port>` for `baseUrl`, not `127.0.0.1`: Next.js dev blocks its own scripts for other origins, so the page never hydrates (numbers stuck at 0, empty charts).
 - `start.env` forces sample mode. Variables set here win over `.env.local` in Next.js and Vite, so set the keys the app checks to `""` to turn its database off. Use an unusual free port.
-- Install with the repo's own package manager (its lockfile or the `packageManager` field). If pnpm or yarn isn't installed, `npx -y pnpm@<version> install --frozen-lockfile` works without a global install.
+- Install with the repo's own package manager (its lockfile or the `packageManager` field). In a monorepo (pnpm/npm workspaces, Turborepo, Nx), install at the root and set `start.cwd` to the app's folder (e.g. `"apps/web"`); `outDir` and the README stay at the repo root. If pnpm or yarn isn't installed, `npx -y pnpm@<version> install --frozen-lockfile` works without a global install.
 - `start.command` must stay in the foreground: Shipshape starts the server, waits for the port and stops it at the end. Call the dev binary directly (`./node_modules/.bin/vite --port 3171 --strictPort`) rather than a script that adds `--open` or chains other tasks. Astro 7+ sends `astro dev` to the background when it detects an AI agent: add `--ignore-lock`.
-- Static sites and docs (Astro, Vite SPAs, Eleventy, Hugo): prefer `build && preview` over dev mode. Dev mode adds toolbars and can disable features that need a build (search indexes, image optimization).
+- Static sites and docs (Astro, Vite SPAs, Eleventy, Hugo): prefer `build && preview` over dev mode. Dev mode adds toolbars and can disable features that need a build (search indexes, image optimization). If you need dev mode (sample mode only runs there) and a feature reads build output, build first: `"npm run build && exec ./node_modules/.bin/vite dev --port 3177"`.
 - Server-rendered apps with a login and an empty database (Flask, Django, Rails, Laravel): write a seed script in `.shipshape/` that creates made-up users and rows in a throwaway database under `.shipshape/`, point the app at it with `start.env`, and log in with an `if` step in each page's `before` (the browser keeps cookies across pages). On macOS, use a modern Python in a venv under `.shipshape/`: the system Python 3.9 lacks `hashlib.scrypt`, which recent Werkzeug uses for password hashes (or hash seeded passwords with `pbkdf2:sha256`).
 - If there's no way to run it locally but there is a public live URL showing only demo or non-personal data, leave out `start` and set `baseUrl` to the live URL.
 - `hide`: CSS selectors to hide in every capture, e.g. a "sample data" banner or cookie notice. Dev overlays (Next.js, Vite, Vue and Nuxt DevTools, Astro's toolbar, Svelte inspector, TanStack Query devtools) are always hidden. If you hide a sample-data banner, say in the README that screenshots use sample data.
-- Pages: 2–5, each showing one feature. Per-page options: `waitFor` (selector), `before` (steps like the flow's, e.g. open a tab), `settleMs`, `fullPage`, `mobile: false`, `desktop: false`.
+- Pages: 2–5, each showing one feature. Per-page options: `waitFor` (selector), `before` (steps like the flow's, e.g. open a tab), `settleMs`, `fullPage`, `mobile: false`, `desktop: false`. Apps on several hosts (a dashboard on `dash.localhost`, public pages on `acme.localhost`) need one config: give those pages their own `baseUrl` and `displayUrl`, and use full URLs in the flow's `goto`. `"hero": false` skips the hero and social card.
 - Flow steps (also usable in a page's `before`): `goto`, `wait`, `click`, `hover`, `type: [selector, text]`, `fill: [selector, value]` (sets it at once; use for date and time inputs), `select: [selector, option value]`, `upload: [selector, file path from the repo root]`, `press`, `scroll` (+`duration`), `scrollTo` (+`offset`: px of space left above the element, default 80), and `{ "if": selector, "then": [steps] }` to run steps only when something is showing (e.g. log in to a local admin with a test password from the env you set, only when the login form is there); any step can add `after` (ms). Click by `href`, id or `data-*` attribute where you can; `text=` selectors break when the copy changes. Aim for 8–15 seconds showing the main thing the app does. No login screens, no long waits.
 - `privacy.allow`: text the scan may ignore, as plain strings or `"/regex/"`, e.g. `{ "privacy": { "allow": ["me@mysite.dev"] } }`. Only with the user's yes.
 - Theme: the default is a dark violet/teal gradient. If the app has a strong brand color, pick a background that fits it.
@@ -143,11 +144,11 @@ Most apps worth showing read from a database, and the screenshots must not show 
    - Made up, but believable for the person who'll see the screenshots: realistic names of places and merchants, round-ish amounts, a few months of history so charts have a shape.
    - Dates relative to today, a seeded random generator (so every run matches), and nothing real: emails on `example.com`, phone numbers with `555`, no real card numbers or addresses.
    - Match what the code expects: numbers as numbers, `null` where columns are empty, ids that constants in the code look up (e.g. a hard-coded account id).
-3. Wire it in, all behind `isSampleMode()` (no Supabase URL **and** `NODE_ENV === 'development'`, so a production deploy without keys can never serve it):
+3. Wire it in, all behind `isSampleMode()` (no Supabase URL **and** a dev server, so a production deploy without keys can never serve it; the template's comment has the check for SvelteKit and Vite):
    - the server client helper (e.g. `lib/supabase/server.ts`): `if (isSampleMode()) return sampleClient() as unknown as SupabaseClient;`
    - the auth gate (`proxy.ts` / `middleware.ts`): return `NextResponse.next()` first thing in sample mode
    - any paid API call (Claude, OpenAI, Stripe): return canned results in sample mode
-   - browser-side Supabase clients, if the app writes from the browser: same swap, or leave writes failing quietly
+   - browser-side Supabase clients, if the app writes from the browser: same swap, or leave writes failing quietly. In SvelteKit that includes universal `+layout.ts` / `+page.ts` loads, which also run in the browser
 4. Run it, open every page, and watch the server log for `Sample client: unsupported …`. Add what's missing.
 5. Typecheck, lint and run the tests. Commit it on its own (`Sample mode: …`), separate from the README commit, and say in the README that screenshots use sample data and where it lives.
 

@@ -2,18 +2,25 @@
 // Copy to lib/sample/client.ts. Rows live in memory (./data.ts), so edits work until the dev server restarts.
 // Supports: select (count/head), insert, upsert, update, delete, eq, gt, gte, lte, in, is, not(col,'is',null),
 // ilike, or('a.eq.x,b.gte.y,c.is.null'), order (ascending, nullsFirst), limit, range, single, maybeSingle,
-// .select() after a write, rpc (returns []), auth.getUser / signOut.
+// .select() after a write, rpc (returns []), auth.getUser / getSession / signOut. .single() errors unless exactly
+// one row matches, like Supabase. Not supported: embedded selects of related rows (`author:user_id (*)`) and storage;
+// for those, add the joined fields to the rows in data.ts, or a small stub.
 // If the app calls something else, the query throws with the name, so you see it in the server log.
 import { SAMPLE_USER, sampleTables, type Row, type Tables } from './data';
 
-/** Sample mode: `next dev` with no Supabase URL. Never in production. */
+/** Sample mode: dev server with no Supabase URL. Never in production.
+ *  Next.js as written. SvelteKit: `import { dev } from '$app/environment'` and
+ *  `import { PUBLIC_SUPABASE_URL } from '$env/static/public'`, then `dev && !PUBLIC_SUPABASE_URL`.
+ *  Vite: `import.meta.env.DEV && !import.meta.env.VITE_SUPABASE_URL`. */
 export const isSampleMode = () => !process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NODE_ENV === 'development';
 
 /** Upsert conflict column per table (default `id`). */
 const UPSERT_KEY: Record<string, string> = {};
 
 type Filter = (r: Row) => boolean;
-type Result = { data: unknown; error: null; count?: number | null };
+type Result = { data: unknown; error: { code: string; message: string } | null; count?: number | null };
+// What Supabase returns from .single() when the number of rows isn't exactly one. Apps check it to mean "not found".
+const notOne = (n: number) => ({ code: 'PGRST116', message: `JSON object requested, multiple (or no) rows returned (${n} rows)` });
 
 const cmp = (a: unknown, b: unknown) => {
   if (a == null && b == null) return 0;
@@ -43,6 +50,7 @@ class Query implements PromiseLike<Result> {
   private from = 0;
   private max = Infinity;
   private one = false;
+  private strict = false; // .single(): error unless exactly one row
   private head = false;
   private returning = false;
   private kind: 'select' | 'update' | 'delete' | 'insert' | 'upsert' = 'select';
@@ -93,7 +101,7 @@ class Query implements PromiseLike<Result> {
   limit(n: number) { this.max = n; return this; }
   range(a: number, b: number) { this.from = a; this.max = b - a + 1; return this; }
   maybeSingle() { this.one = true; return this; }
-  single() { this.one = true; return this; }
+  single() { this.one = this.strict = true; return this; }
 
   private run(): Result {
     const tables = sampleTables();
@@ -118,6 +126,7 @@ class Query implements PromiseLike<Result> {
     }
     if (this.kind !== 'select') {
       const data = this.returning ? touched.map((r) => ({ ...r })) : null;
+      if (this.strict && data && data.length !== 1) return { data: null, error: notOne(data.length) };
       return { data: this.one && Array.isArray(data) ? (data[0] ?? null) : data, error: null };
     }
 
@@ -131,6 +140,7 @@ class Query implements PromiseLike<Result> {
     const count = out.length;
     out = out.slice(this.from, this.from + this.max).map((r) => ({ ...r }));
     if (this.head) return { data: null, error: null, count };
+    if (this.strict && out.length !== 1) return { data: null, error: notOne(out.length), count };
     return { data: this.one ? (out[0] ?? null) : out, error: null, count };
   }
 
@@ -144,6 +154,7 @@ export const sampleClient = () => ({
   rpc: async () => ({ data: [], error: null }),
   auth: {
     getUser: async () => ({ data: { user: { id: SAMPLE_USER } }, error: null }),
+    getSession: async () => ({ data: { session: { user: { id: SAMPLE_USER }, access_token: 'sample', expires_at: 4102444800 } }, error: null }),
     signOut: async () => ({ error: null }),
   },
 });

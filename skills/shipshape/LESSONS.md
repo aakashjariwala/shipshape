@@ -16,8 +16,17 @@ Rules for this file:
 - A course or hackathon repo usually has teammates. Credit everyone in the README and say which part the user built; ask if `git log` doesn't make it clear.
 - GitHub's push protection blocks a push when a commit adds a file that contains a token, even a public one the commit didn't touch. Don't ask the user to bypass it: move the value to an env var in a new commit, reorder it before the commits that touch that file, then check that no pushed commit's files still contain it.
 - On macOS, `/usr/bin/java` is a stub that can hang a Maven build. Set `JAVA_HOME` to a real JDK (e.g. Homebrew's `openjdk@17`) for every Java command, not just the server start.
+- A commit hook may call a package manager that isn't installed globally (e.g. `pnpm lint`). Put a small shim on `PATH` that runs `npx -y pnpm@<version> "$@"` so the hook can run, instead of skipping it.
 
 ## Promoted (kept short, for history)
+
+- 2026-12-08 (first runs as a new user, on an unseen SvelteKit app and a Next.js monorepo):
+  - `check.mjs` didn't see SvelteKit's `$env/static` and `$env/dynamic` imports as env vars. It does now.
+  - The privacy scan flagged Stripe's published test card number on a pricing page. Published test cards now pass.
+  - An app split across two hosts needed two configs, and the second overwrote the hero. Pages now take their own `baseUrl` and `displayUrl`, and `hero: false` exists.
+  - A demo recorded right after `--only` showed stale screens while Next.js compiled routes. The flow's pages now load once before recording.
+  - The sample-mode template assumed Next.js, and its `.single()` never errored. It now notes the SvelteKit and Vite checks, errors like Supabase does, and has `auth.getSession`.
+  - A run skipped a failing commit hook with `--no-verify` and told the user afterwards. `SKILL.md` now says to ask first.
 
 - 2026-12-07 (trial runs on unseen Vite/Vue, Astro and Flask repos):
   - `astro dev` sent itself to the background and the run failed with "server exited early". `capture.mjs` now says what happened and how to stop it; `SKILL.md` step 3 covers foreground commands, `build && preview` for static sites, package managers and seeded logins for server-rendered apps.
@@ -29,7 +38,3 @@ Rules for this file:
 
 - 2026-12-07: in a copy of a team project, `check.mjs` scored the team's original repo, because gh's default remote was `upstream`. It now reads the repo `origin` points to. Pass `-R owner/repo` to every `gh` command in such repos.
 - 2026-12-07: `check.mjs` missed a Mapbox token that GitHub then blocked. It now reports Mapbox tokens (public ones as low).
-- 2026-12-07: a demo flow broke when a button's text changed. `SKILL.md` step 3 now says to click by `href`, id or `data-*`.
-- 2026-12-07: `--demo-only` deleted `.shipshape/raw/`. Fixed in `capture.mjs`.
-- 2026-12-07: choppy, soft GIFs. Recording moved to Chrome's screencast at 2x with real frame timing; GIF defaults are now 960px and 20 fps.
-- 2026-12-06: `127.0.0.1` as `baseUrl` stopped Next.js dev from hydrating. `SKILL.md` step 3 now says to use `localhost`.
