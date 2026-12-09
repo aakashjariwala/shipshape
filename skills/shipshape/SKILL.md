@@ -89,6 +89,7 @@ Write `.shipshape/capture.json` (and make sure `.shipshape/` is in `.gitignore`)
 - how it will run: the start command, and where the sample data comes from (existing demo mode, a seed script in `.shipshape/`, or a sample mode you'd add to the app's code)
 - the pages to capture and the demo flow, one line each
 - what changes in the repo: a new branch with the README and `docs/readme/` images, the `.gitignore` and `.env.example` fixes, and any app code (sample mode) as its own commit
+- if the repo has no CI and is on GitHub: offer to add a workflow that runs its own checks on every push (see step 6)
 - your questions from step 2, if any
 
 Wait for a yes, and take any changes into the config. Skip this only for a refresh, or when the user already said to go ahead without asking.
@@ -115,12 +116,17 @@ Follow `$SKILL/templates/README.template.md`. Rules:
 ### 6. Fix the cheap stuff
 On the same branch, fix what's safe and obviously right: add `.shipshape/` and missing `.env*` lines to `.gitignore`, create `.env.example` from the env vars the code reads (names and comments only). **Ask** before adding a LICENSE (suggest MIT for portfolio projects) and before touching anything else.
 
+**CI**, if the user said yes in the plan check: run `node "$SKILL/scripts/ci.mjs" . --run`. It finds the install, lint, type check, test and build commands (Node, Python, Java; the root or app folders like `frontend/`), runs each in a fresh clone with no `.env` files, then `--write` writes `.github/workflows/ci.yml` with only the steps that passed and prints a badge. Put the badge first in the README's badge row and commit the workflow on its own (`CI: …`).
+- Never put secrets in the workflow. If the build only fails because it needs env vars, add obviously fake public values under `env:` (e.g. `NEXT_PUBLIC_SUPABASE_URL: http://localhost`) or leave the build out, and say which.
+- A failing step is a finding, not something to fix quietly: tell the user what failed and why (e.g. "the build treats 2 unused imports as errors in CI"), and offer the fix as its own commit. `?` means it failed on an older Python or Java than CI uses: it's kept in, so check the first CI run.
+- If nothing but install would pass, don't add CI; say why. Other stacks: write the workflow by hand with the same rules.
+
 ### 7. Deliver
 1. `git switch -c shipshape/readme` (or another free name). Commit the README, `docs/readme/` images and the hygiene fixes. Follow the repo's commit conventions.
 2. Grade the review items again for the README you wrote, in `.shipshape/review-after.json`, with the same guides and the same strictness as before (your own work gets no benefit of the doubt), then run `check.mjs . --review .shipshape/review-after.json` for the **after** score.
 3. Report to the user, short:
    - score before → after, one line per area, and the comparison from `benchmarks` (strong personal projects and the best in class)
-   - the top items in `advice`: what to do and the points it's worth. A README run usually lands a repo in the 70s; past that it takes things only the owner can add (tests, CI, a live deploy, the decisions behind the build). Say that plainly instead of promising 100
+   - the top items in `advice`: what to do and the points it's worth. A README run usually lands a repo in the 70s; past that it takes things only the owner can add (tests, a live deploy, the decisions behind the build). Say that plainly instead of promising 100
    - secrets or personal data found (file, commit, what to do: rotate the key first, then clean history with `git filter-repo` only if the repo is going public)
    - the GitHub settings to apply, as ready-to-run commands, e.g.
      `gh repo edit --description "…" --homepage "https://…" --add-topic nextjs --add-topic supabase`
