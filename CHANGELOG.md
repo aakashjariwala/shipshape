@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- **Case studies.** Shipshape can write `.shipshape/showcase.json` for a portfolio site (format in `templates/showcase.example.json`), and `showcase.mjs` checks it: required fields, the raw screens and demo it names, and a privacy scan of every line of text. 7 new tests.
 - **CI, if you want it.** When a repo has no CI, the plan now offers a GitHub Actions workflow. New `ci.mjs` finds the repo's own install, lint, type check, test and build commands (Node, Python, Java; root or app folders), runs each in a fresh clone with no `.env` files and a minimal environment, and writes `.github/workflows/ci.yml` with only the steps that passed, plus a README badge. Failures come back as findings with the reason. A failure on an older Python or Java than CI uses is marked unsure instead of dropped. 12 new tests.
 - Python test steps only go in when a test file has an actual test. Django's empty starter `tests.py` ran 0 tests on a real repo and still went green.
 - A 20-second demo of a real run (Listening Hub) in the README, and an MP4 for posts. `docs/brand/demo.mjs` rebuilds it, frame by frame.

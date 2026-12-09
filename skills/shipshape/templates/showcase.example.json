@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "slug": "trail-log",
+  "title": "Trail Log",
+  "color": "#3FA37A",
+  "repo": "https://github.com/someone/trail-log",
+  "summary": "A hiking journal that turns GPX files into a map of every trail I've walked, with elevation and pace for each hike.",
+  "intro": "Every hike I've logged on one map, with the climb, the pace and the photos from each trail.",
+  "facts": [
+    ["Status", "Live, used weekly"],
+    ["When", "2025"],
+    ["Team", "Solo"],
+    ["My part", "Everything"]
+  ],
+  "stack": ["Next.js", "TypeScript", "Supabase", "Mapbox"],
+  "links": [{ "label": "Live site", "href": "https://trail-log.example.com" }],
+  "screens": {
+    "hero": { "screen": "home", "alt": "The map of every logged trail on desktop and phone", "caption": "Shown with sample data: made-up hikes." },
+    "shots": [{ "screen": "hike", "alt": "One hike: the route, an elevation chart and the pace per mile" }],
+    "phones": [{ "screen": "home", "alt": "The trail map on a phone" }]
+  },
+  "demo": { "label": "Opening a hike from the map, then scrolling its elevation and pace (sample data)." },
+  "why": ["I kept GPX files from every hike and never looked at them again. I wanted one place that shows where I've been."],
+  "features": [
+    ["Trail map", "Every logged hike on one map, colored by how hard it was."],
+    ["Hike page", "The route, an elevation chart and the pace per mile from the GPX file."]
+  ],
+  "how": {
+    "flow": [
+      ["GPX upload", "From the phone"],
+      ["Parser", "Points, climb, pace"],
+      ["Postgres", "One row per hike"],
+      ["Map page", "Server-rendered"]
+    ],
+    "points": [["Parsing is a pure function", "GPX in, stats out, with no I/O, so it has tests for odd files."]]
+  },
+  "problems": [
+    {
+      "title": "GPS noise inflated every climb",
+      "body": ["Raw elevation jitters by a few meters per point, which added up to hundreds of fake meters per hike. A rolling median before summing fixed it."]
+    }
+  ],
+  "next": "Import Strava history.",
+  "contact": "Want to talk trails or code?"
+}

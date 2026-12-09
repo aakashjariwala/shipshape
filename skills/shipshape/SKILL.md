@@ -132,6 +132,7 @@ On the same branch, fix what's safe and obviously right: add `.shipshape/` and m
      `gh repo edit --description "…" --homepage "https://…" --add-topic nextjs --add-topic supabase`
      and that the social preview image has to be uploaded by hand (Settings → General → Social preview → `docs/readme/social-preview.jpg`). GitHub only shows that setting on public repos; for a private repo, say it's for when they go public (the check lists it under `later`)
    - where the demo MP4 is, for posting
+   - if the user has a portfolio site: that a case study for it is one step away (see **Case study**)
 4. Ask whether to push the branch and open a draft PR. On a yes: `git push -u origin HEAD` then `gh pr create --draft --fill`, using a PR body that shows the hero image and the before/after score.
 
 ### 8. Improve Shipshape
@@ -166,6 +167,12 @@ Most apps worth showing read from a database, and the screenshots must not show 
 5. Typecheck, lint and run the tests. Commit it on its own (`Sample mode: …`), separate from the README commit, and say in the README that screenshots use sample data and where it lives.
 
 Not Supabase? Same idea: find the one place data comes from (an API client, an ORM, `fetch` wrappers) and give it a sample branch. Seed scripts that write a local file or local database work too (`LOCAL_DATA_DIR=.shipshape/demo-data`).
+
+## Case study
+
+When the user wants this project on their portfolio site, write `.shipshape/showcase.json`, following `$SKILL/templates/showcase.example.json`: the card summary, the page intro, facts (status, when, team, the user's own part), stack, why it was built, features, how it works (a flow of 2–5 boxes) and the problems worth telling. Same rules as the README: every claim true in the code and the history, plain sentences, no invented numbers. For a team project, check `git log --author` and say only what the user's own part was; ask if it's unclear. `color` is the app's own brand color, lightened if needed so it reads on a dark page.
+
+Screens name raw captures, since the portfolio frames them in its own style: capture with `"keepRaw": true` so `.shipshape/raw/<page>-desktop.png` and `-mobile.png` stay. Then run `node "$SKILL/scripts/showcase.mjs" .` and fix every problem it lists, privacy findings included: the text goes on a public page. The file stays in `.shipshape/` (not committed); the portfolio imports it from there.
 
 ## Refresh
 
