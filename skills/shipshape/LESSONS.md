@@ -20,6 +20,8 @@ Rules for this file:
 - `ci.mjs` makes a job for every app folder it finds, including untouched starters (a create-react-app scaffold with one commit that the app never uses). Check each folder's `git log` and leave boilerplate out of CI.
 - GitHub's push protection blocks a push when a commit adds a file that contains a token, even a public one the commit didn't touch. Don't ask the user to bypass it: move the value to an env var in a new commit, reorder it before the commits that touch that file, then check that no pushed commit's files still contain it.
 - A commit hook may call a package manager that isn't installed globally (e.g. `pnpm lint`). Put a small shim on `PATH` that runs `npx -y pnpm@<version> "$@"` so the hook can run, instead of skipping it.
+- The browser frame appends `path` to `displayUrl`, so a page with a long hash or query shows it all. Give that page an absolute URL as `path` (absolute paths aren't appended) and the short address you want as its `displayUrl`.
+- When the hero page has `mobile: false`, `hero.png` is the same image as `<page>.png`. Use the hero and delete the duplicate.
 
 ## Promoted (kept short, for history)
 
