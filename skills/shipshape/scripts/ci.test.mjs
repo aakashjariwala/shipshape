@@ -82,7 +82,11 @@ test("finds apps in subfolders when there's nothing at the root", () => {
 });
 
 test("python: Django in a subfolder, pytest when it's a dependency", () => {
-  const django = makeRepo({ "requirements.txt": "Django>=4.2\n", "site/app/manage.py": "", "site/app/polls/tests.py": "" });
+  const django = makeRepo({
+    "requirements.txt": "Django>=4.2\n",
+    "site/app/manage.py": "",
+    "site/app/polls/tests.py": "from django.test import TestCase\n\nclass PollTests(TestCase):\n    def test_create(self):\n        pass\n",
+  });
   const [p] = ci(django).projects;
   assert.equal(p.stack, "python");
   assert.deepEqual(steps(p), [
@@ -90,17 +94,26 @@ test("python: Django in a subfolder, pytest when it's a dependency", () => {
     "test: cd site/app && python manage.py test",
     "build: cd site/app && python manage.py check",
   ]);
-  const pytest = makeRepo({ "requirements.txt": "flask\npytest\n", "tests/test_app.py": "", "pyproject.toml": "[tool.ruff]\n" });
+  const pytest = makeRepo({ "requirements.txt": "flask\npytest\n", "tests/test_app.py": "def test_home():\n    assert True\n", "pyproject.toml": "[tool.ruff]\n" });
   assert.deepEqual(steps(ci(pytest).projects[0]).slice(1), ["lint: pip install ruff && ruff check .", "test: pytest"]);
   const pinned = makeRepo({ "pyproject.toml": '[project]\nname = "x"\nrequires-python = "==3.10.*"\n' });
   assert.ok(ci(pinned).projects[0].setup.includes('    python-version: "3.10"'));
 });
 
 test("python: uv projects run everything through uv", () => {
-  const dir = makeRepo({ "pyproject.toml": '[project]\nname = "x"\n', "uv.lock": "pytest\n", "tests/test_x.py": "" });
+  const dir = makeRepo({ "pyproject.toml": '[project]\nname = "x"\n', "uv.lock": "pytest\n", "tests/test_x.py": "def test_x():\n    pass\n" });
   const [p] = ci(dir).projects;
   assert.deepEqual(steps(p), ["install: uv sync --all-extras --dev", "test: uv run pytest"]);
   assert.ok(p.setup.includes("- uses: astral-sh/setup-uv@v10"));
+});
+
+test("python: no test step when the test files are empty starters", () => {
+  const dir = makeRepo({
+    "requirements.txt": "Django>=4.2\n",
+    "app/manage.py": "",
+    "app/polls/tests.py": "from django.test import TestCase\n\n# Create your tests here.\n",
+  });
+  assert.deepEqual(steps(ci(dir).projects[0]), ["install: pip install -r requirements.txt", "build: cd app && python manage.py check"]);
 });
 
 test("java: Maven with the wrapper, build and test as separate steps, Java version from the pom", () => {
