@@ -149,11 +149,16 @@ function detectPython(dir) {
   const manage = tracked.filter((f) => f.startsWith(dir ? `${dir}/` : "") && path.posix.basename(f) === "manage.py" && !SKIP_DIR.test(f)).sort((a, b) => depth(a) - depth(b))[0];
   const inApp = (cmd) => (manage && path.posix.dirname(manage) !== (dir || ".") ? `cd ${path.posix.relative(dir || ".", path.posix.dirname(manage))} && ${cmd}` : cmd);
   const inDir = (f) => !dir || f.startsWith(`${dir}/`);
-  const testFiles = tracked.filter((f) => inDir(f) && /(^|\/)test_[^/]+\.py$|_test\.py$|(^|\/)tests?\/.+\.py$/.test(f) && !/(^|\/)(node_modules|\.venv|venv)\//.test(f));
+  // Only files with an actual test count: Django's starter tests.py files are empty, and a step that
+  // runs 0 tests would put a green badge on nothing.
+  const testFiles = tracked.filter(
+    (f) => inDir(f) && /(^|\/)test_[^/]+\.py$|_test\.py$|(^|\/)tests?\/.+\.py$|(^|\/)tests\.py$/.test(f) && !/(^|\/)(node_modules|\.venv|venv)\//.test(f) && /^\s*(async\s+)?def test|^\s*class \w*Test\w*\(/m.test(read(f)),
+  );
+  const rootTests = testFiles.includes(join(dir, "tests.py"));
   if (testFiles.length && /\bpytest\b/.test(allDeps)) steps.push({ id: "test", name: "Test", run: `${pre}pytest` });
-  else if (manage) steps.push({ id: "test", name: "Test", run: inApp(`${pre}python manage.py test`) });
+  else if (testFiles.length && manage) steps.push({ id: "test", name: "Test", run: inApp(`${pre}python manage.py test`) });
+  else if (rootTests) steps.push({ id: "test", name: "Test", run: `${pre}python -m unittest tests` });
   else if (testFiles.length) steps.push({ id: "test", name: "Test", run: uv ? "uvx pytest" : "pip install pytest && pytest" });
-  else if (has("tests.py")) steps.push({ id: "test", name: "Test", run: `${pre}python -m unittest tests` });
   if (manage) steps.push({ id: "build", name: "Django system check", run: inApp(`${pre}python manage.py check`) });
 
   const versionFile = has(".python-version") ? join(dir, ".python-version") : null;
