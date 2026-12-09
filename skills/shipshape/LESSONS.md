@@ -19,9 +19,22 @@ Rules for this file:
 - Old course projects ship without results. Run the repo's own grader or eval script and report the numbers (and that runs aren't deterministic, if so) instead of describing how well it works.
 - `ci.mjs` makes a job for every app folder it finds, including untouched starters (a create-react-app scaffold with one commit that the app never uses). Check each folder's `git log` and leave boilerplate out of CI.
 - GitHub's push protection blocks a push when a commit adds a file that contains a token, even a public one the commit didn't touch. Don't ask the user to bypass it: move the value to an env var in a new commit, reorder it before the commits that touch that file, then check that no pushed commit's files still contain it.
-- A commit hook may call a package manager that isn't installed globally (e.g. `pnpm lint`). Put a small shim on `PATH` that runs `npx -y pnpm@<version> "$@"` so the hook can run, instead of skipping it.
+- The browser frame appends `path` to `displayUrl`, so a page with a long hash or query shows it all. Give that page an absolute URL as `path` (absolute paths aren't appended) and the short address you want as its `displayUrl`.
+- When the hero page has `mobile: false`, `hero.png` is the same image as `<page>.png`. Use the hero and delete the duplicate.
+- A click on a nav link can hit a hidden duplicate first (the mobile menu's copy), then time out on "not visible". Add `:visible` to the selector (`a[href='/x/']:visible`).
+- A fresh venv for an older Python app can pull newer transitive deps than its era (e.g. an image library that dropped an encoder), and every page 500s. Pin the older versions in the throwaway venv, clear any half-built cache rows, and put the workaround in the README's run section.
+- An app with only phone screenshots gets a hero that's one phone. A row of three phone frames, built by a small script in `.shipshape/`, makes a better hero and social card.
+- To check a demo, pull frames from the MP4 by time (`ffmpeg -ss`), not every Nth frame: frames pile up during loading spinners, so a sample by count shows mostly those.
+- Dev servers can rewrite generated files that are tracked (type declarations, route trees). Check `git status` before committing and revert what the server wrote.
 
 ## Promoted (kept short, for history)
+
+- 2026-12-09 (runs as a new user on a Python CLI, an npm library, a Django/Wagtail site, an Expo app and an MV2 Chrome extension):
+  - A Django debug page was saved as the home screenshot twice, and its environment dump put a personal email in the image. `capture.mjs` now warns on HTTP 4xx/5xx, never saves a Django, Werkzeug, Rails or Laravel debug page, and names the page when `waitFor` times out.
+  - A library lost about 13 points for having no screenshots or demo. `check.mjs` now scores a library's code examples instead.
+  - A template's committed `.env` of placeholders (`my-secret-key`, a public demo API) capped the score at 40. Placeholders, flags and URLs without credentials no longer count as secrets.
+  - `ci.mjs` couldn't install a Poetry project on Python 3.9, because a new venv's pip was too old. It now upgrades pip first and reads `poetry.lock`.
+  - The pnpm shim for commit hooks came up a second time; it's in `SKILL.md` now. So are Expo web captures and CLI screenshots from `--export-svg`.
 
 - 2026-12-08 (first runs as a new user, on an unseen SvelteKit app and a Next.js monorepo):
   - `check.mjs` didn't see SvelteKit's `$env/static` and `$env/dynamic` imports as env vars. It does now.

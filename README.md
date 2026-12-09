@@ -63,13 +63,16 @@ Shipshape has run on these, start to finish:
 | | Tested on |
 |---|---|
 | **Web apps** | Next.js (App Router, Supabase, a Turborepo monorepo), SvelteKit, Vite + Vue, Astro, React with Express + MongoDB or Firebase |
-| **Server-rendered** | Flask, Django, Spring Boot with JSP |
+| **Server-rendered** | Flask, Django (a Wagtail CMS site), Spring Boot with JSP |
+| **Mobile** | Expo with React Native Web (captured in phone frames from the web build) |
+| **Browser extensions** | A Manifest V2 Chrome extension, through a preview page with a fake `chrome.*` API |
+| **CLIs and libraries** | A Python CLI (its own SVG output, framed), an npm library (scored on code examples, not screenshots) |
 | **Desktop and games** | Java Swing, Pygame (drawn off screen, never your desktop) |
 
 - **You need:** Claude Code, Node 20+, git, and an app that runs locally (or a public demo with no personal data). `ffmpeg` for the GIF, a signed-in `gh` for the GitHub part of the score.
 - **Systems:** macOS and Linux. Every change runs the tests and the [evals](evals/) on Linux. Windows is untested.
 - **Apps that need a database or paid API to run** get a sample mode: made-up data, only in local dev. That's app code, so it's its own commit and only happens after you say yes.
-- **Mobile apps:** you supply the screenshots and Shipshape frames them. **CLIs and libraries** get real usage output instead of screenshots.
+- **Native mobile apps without a web build:** you supply the screenshots and Shipshape frames them. **CLIs and libraries** get real usage output instead of screenshots.
 - **One limit to know:** the privacy scan reads the text on each page, not text inside images or charts. Claude looks at every image too, and you should before you publish.
 
 Stuck on your repo? [Open an issue](https://github.com/aakashjariwala/shipshape/issues/new?template=stuck.yml) with what it said.

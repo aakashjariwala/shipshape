@@ -202,6 +202,33 @@ test("a committed .env fails; .env.example is fine", () => {
   assert.equal(json.safeToPublish, false);
 });
 
+test("a committed .env of placeholders (a template's) is fine; a real-looking secret in one isn't", () => {
+  const placeholders = "EXPO_PUBLIC_API_URL=https://dummyjson.com/\nSECRET_KEY=my-secret-key\nAPP_BUILD_ONLY_VAR=build-only-value\nDB_PASSWORD=changeme\nLOG_LEVEL=debug\n";
+  assert.equal(check(makeRepo({ ...polished, ".env": placeholders })).json.safeToPublish, true);
+  for (const bad of ["SECRET_KEY=h7Kq2mZp9xLw4vRt\n", "DB_PASSWORD=correct-horse-battery\n", "DATABASE_URL=postgres://app:pw123@db.example.com/app\n"])
+    assert.equal(check(makeRepo({ ...polished, ".env": bad })).json.safeToPublish, false, bad);
+});
+
+test("a library is scored on code examples, not screenshots, and isn't asked for a demo or diagram", () => {
+  const libReadme = ["# tiny-fetch", "", "A small fetch wrapper for Node and browsers.", "", "```js", "import f from 'tiny-fetch';", "const user = await f('/api/user').json();", "```", "",
+    "## Retries", "```js", "await f('/x', { retry: 3 });", "```", "## Timeouts", "```js", "await f('/x', { timeout: 500 });", "```", "## Hooks", "```ts", "f.extend({ hooks: {} });", "```",
+    "## Install", "Needs Node 20+.", "```bash", "npm install tiny-fetch", "```"].join("\n");
+  const lib = { ...polished, "README.md": libReadme, "package.json": JSON.stringify({ name: "tiny-fetch", exports: "./index.js", devDependencies: { vite: "7" } }) };
+  const { json } = check(makeRepo(lib), "--github-json", fullGithub());
+  assert.equal(json.kind, "library");
+  assert.equal(item(json, "first.visual").points, 3);
+  assert.equal(item(json, "shows.images").points, 5);
+  assert.equal(item(json, "shows.demo").points, null);
+  assert.equal(item(json, "shows.diagram").points, null);
+  assert.equal(item(json, "first.live").points, null);
+  // The same README in an app still asks for screenshots.
+  const app = check(makeRepo({ ...lib, "package.json": JSON.stringify({ name: "app", private: true, dependencies: { next: "16" } }) }));
+  assert.equal(app.json.kind, "web app");
+  assert.equal(item(app.json, "shows.images").points, 0);
+  // A package with a bin is a CLI, which can show its output, so it keeps the visual items.
+  assert.equal(check(makeRepo({ ...lib, "package.json": JSON.stringify({ name: "t", bin: "cli.js", exports: "./index.js" }) })).json.kind, "cli");
+});
+
 test("env vars need a .env.example and a mention in the README; built-ins and tests don't count", () => {
   const app = { ...polished, "app.js": "const key = process.env.STRIPE_KEY;\n" };
   assert.equal(item(check(makeRepo(app)).json, "run.env").points, 0);

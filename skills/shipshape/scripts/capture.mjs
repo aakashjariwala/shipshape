@@ -170,13 +170,23 @@ async function capturePages(browser) {
       if (kind === "mobile" && p.mobile === false) continue;
       if (kind === "desktop" && p.desktop === false) continue;
       const page = await ctx.newPage();
-      await page.goto(urlFor(p.path, p.baseUrl), { waitUntil: "networkidle", timeout: 90_000 });
-      if (p.waitFor) await page.waitForSelector(p.waitFor, { timeout: 30_000 });
+      const res = await page.goto(urlFor(p.path, p.baseUrl), { waitUntil: "networkidle", timeout: 90_000 });
+      if (p.waitFor) {
+        await page.waitForSelector(p.waitFor, { timeout: 30_000 }).catch((e) => {
+          throw new Error(`${p.name} (${kind}, ${p.path}): waitFor "${p.waitFor}" never became visible. ` +
+            `Check the selector or drop waitFor and use settleMs.\n${e.message}`);
+        });
+      }
       for (const step of p.before ?? []) await runStep(page, step);
       await page.waitForTimeout(p.settleMs ?? 1200);
-      await checkForErrors(page, p);
-      await scanPage(page, `${p.name} (${kind})`);
       const file = path.join(rawDir, `${p.name}-${kind}.png`);
+      // A debug page is never saved: it prints environment details (paths, usernames, emails).
+      if (await checkForErrors(page, p, p.before?.length ? null : res?.status()) === "debug") {
+        fs.rmSync(file, { force: true });
+        await page.close();
+        continue;
+      }
+      await scanPage(page, `${p.name} (${kind})`);
       await page.screenshot({ path: file, fullPage: Boolean(p.fullPage), animations: "disabled" });
       await page.close();
     }
@@ -185,8 +195,21 @@ async function capturePages(browser) {
   await mobile.close();
 }
 
-async function checkForErrors(page, p) {
+async function checkForErrors(page, p, status) {
   const text = (await page.innerText("body").catch(() => "")) ?? "";
+  if (status >= 400) result.warnings.push(`${p.name} (${p.path}) returned HTTP ${status}. Check the screenshot.`);
+  // Framework debug pages (Django, Werkzeug/Flask, Rails, Laravel) also print environment details,
+  // which can leak the machine's paths, usernames and emails into the image.
+  const debug = [
+    /Exception Value:[\s\S]*Traceback/,
+    /Traceback \(most recent call last\)/,
+    /Action Controller: Exception caught/,
+    /Whoops[,!] .*went wrong/i,
+  ].find((r) => r.test(text));
+  if (debug) {
+    result.warnings.push(`${p.name} (${p.path}) is a framework debug/error page, not the app, so it wasn't saved (debug pages print environment details). Fix the error and run again.`);
+    return "debug";
+  }
   const bad = [
     "Application error",
     "Unhandled Runtime Error",
