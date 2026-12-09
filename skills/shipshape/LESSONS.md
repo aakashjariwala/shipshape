@@ -22,8 +22,12 @@ Rules for this file:
 - A commit hook may call a package manager that isn't installed globally (e.g. `pnpm lint`). Put a small shim on `PATH` that runs `npx -y pnpm@<version> "$@"` so the hook can run, instead of skipping it.
 - The browser frame appends `path` to `displayUrl`, so a page with a long hash or query shows it all. Give that page an absolute URL as `path` (absolute paths aren't appended) and the short address you want as its `displayUrl`.
 - When the hero page has `mobile: false`, `hero.png` is the same image as `<page>.png`. Use the hero and delete the duplicate.
+- A click on a nav link can hit a hidden duplicate first (the mobile menu's copy), then time out on "not visible". Add `:visible` to the selector (`a[href='/x/']:visible`).
+- A fresh venv for an older Python app can pull newer transitive deps than its era (e.g. an image library that dropped an encoder), and every page 500s. Pin the older versions in the throwaway venv, clear any half-built cache rows, and put the workaround in the README's run section.
 
 ## Promoted (kept short, for history)
+
+- 2026-12-09: a Django debug page was saved as the home screenshot twice, and its environment dump put a personal email in the image. `capture.mjs` now warns on HTTP 4xx/5xx and on Django, Werkzeug, Rails and Laravel debug pages, and names the page when `waitFor` times out.
 
 - 2026-12-08 (first runs as a new user, on an unseen SvelteKit app and a Next.js monorepo):
   - `check.mjs` didn't see SvelteKit's `$env/static` and `$env/dynamic` imports as env vars. It does now.
