@@ -179,9 +179,14 @@ async function capturePages(browser) {
       }
       for (const step of p.before ?? []) await runStep(page, step);
       await page.waitForTimeout(p.settleMs ?? 1200);
-      await checkForErrors(page, p, p.before?.length ? null : res?.status());
-      await scanPage(page, `${p.name} (${kind})`);
       const file = path.join(rawDir, `${p.name}-${kind}.png`);
+      // A debug page is never saved: it prints environment details (paths, usernames, emails).
+      if (await checkForErrors(page, p, p.before?.length ? null : res?.status()) === "debug") {
+        fs.rmSync(file, { force: true });
+        await page.close();
+        continue;
+      }
+      await scanPage(page, `${p.name} (${kind})`);
       await page.screenshot({ path: file, fullPage: Boolean(p.fullPage), animations: "disabled" });
       await page.close();
     }
@@ -202,8 +207,8 @@ async function checkForErrors(page, p, status) {
     /Whoops[,!] .*went wrong/i,
   ].find((r) => r.test(text));
   if (debug) {
-    result.warnings.push(`${p.name} (${p.path}) is a framework debug/error page, not the app. Fix the error and delete the image: debug pages print environment details.`);
-    return;
+    result.warnings.push(`${p.name} (${p.path}) is a framework debug/error page, not the app, so it wasn't saved (debug pages print environment details). Fix the error and run again.`);
+    return "debug";
   }
   const bad = [
     "Application error",

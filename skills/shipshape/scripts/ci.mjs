@@ -168,7 +168,9 @@ function detectPython(dir) {
   if (!uv && reqs.length) setup.push("    cache: pip", ...(dir ? [`    cache-dependency-path: ${join(dir, reqs[0])}`] : []));
   if (uv) setup.push("- uses: astral-sh/setup-uv@v10");
   const version = versionFile ? read(versionFile).trim().match(/^\d+\.\d+/)?.[0] ?? "3.12" : (pinned ?? "3.12");
-  return { dir, stack: "python", packageManager: uv ? "uv" : "pip", lockfile: uv ? join(dir, "uv.lock") : null, setup, steps, version, tool: uv ? "uv" : "python3", venv: !uv };
+  // A Poetry project installs fine with pip (poetry-core builds it), but its lockfile still pins the versions.
+  const lockfile = uv ? join(dir, "uv.lock") : has("poetry.lock") ? join(dir, "poetry.lock") : null;
+  return { dir, stack: "python", packageManager: uv ? "uv" : "pip", lockfile, setup, steps, version, tool: uv ? "uv" : "python3", venv: !uv };
 }
 
 function detectJava(dir) {
@@ -237,7 +239,12 @@ function runProject(project, clone) {
     const py = findPython(project.version);
     const venv = path.join(clone, `.venv-${project.dir.replace(/\W+/g, "-") || "root"}`);
     if (!py || spawnSync(py.bin, ["-m", "venv", venv], { stdio: "ignore" }).status !== 0) blocked = "couldn't make a Python venv here";
-    else (env.PATH = `${path.join(venv, "bin")}:${env.PATH}`), (env.VIRTUAL_ENV = venv), (runtime = py);
+    else {
+      // The pip a venv starts with can be years old (Python 3.9's can't install a pyproject-only package in
+      // editable mode). CI's setup-python has a current one, so match it.
+      spawnSync(path.join(venv, "bin", "python"), ["-m", "pip", "install", "--quiet", "--upgrade", "pip"], { stdio: "ignore", timeout: 120_000 });
+      (env.PATH = `${path.join(venv, "bin")}:${env.PATH}`), (env.VIRTUAL_ENV = venv), (runtime = py);
+    }
   } else if (!hasTool(project.tool)) {
     // pnpm and yarn don't need a global install: a shim that runs them through npx works the same.
     if (["pnpm", "yarn"].includes(project.tool) && hasTool("npx")) {
