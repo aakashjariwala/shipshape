@@ -10,10 +10,14 @@
 set -uo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-PLUGIN="$(cd "$HERE/.." && pwd)"
 repo="$(cd "$1" && pwd)"; prompt="$2"; sid="${3:-}"
 logs="${EVAL_DIR:-$HOME/.cache/shipshape-evals}/logs"
 mkdir -p "$logs"
+# Load a copy of this checkout with no .git, the way an installed plugin looks. Step 8 then reports its
+# fixes as suggestions instead of committing them here, and parallel runs can't switch this checkout's branch.
+PLUGIN="${EVAL_DIR:-$HOME/.cache/shipshape-evals}/plugin/$(basename "$repo")"
+mkdir -p "$PLUGIN"
+rsync -a --delete --exclude .git --exclude .shipshape --exclude evals "$HERE/../" "$PLUGIN/"
 log="$logs/$(basename "$repo")-$(date +%Y%m%d-%H%M%S).jsonl"
 
 [ "$(git -C "$repo" remote get-url --push origin 2>/dev/null)" = "DISABLED-no-push" ] ||

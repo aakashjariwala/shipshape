@@ -135,8 +135,23 @@ const github = gh
       : "skipped: gh couldn't read the repo (run `gh auth login`)";
 const pkg = (() => { try { return JSON.parse(read("package.json") || "{}"); } catch { return {}; } })();
 const deps = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies });
+// Libraries (published packages with no app or command to run) are shown with code, not screenshots,
+// so the visual items score usage examples instead and the demo and diagram items don't apply.
+const py = read("pyproject.toml") + read("setup.py") + read("setup.cfg");
+const isCli = Boolean(pkg.bin) || /\[project\.scripts\]|\[tool\.poetry\.scripts\]|console_scripts/.test(py);
+const APP_RUNTIME = /^(next|astro|nuxt|@sveltejs\/kit|@remix-run\/\w+|gatsby|react-scripts|electron|expo|react-native)$/;
+const isLibrary = !isCli && !exists("index.html") && (
+  (!pkg.private && Boolean(pkg.exports || pkg.main || pkg.module) && !Object.keys(pkg.dependencies ?? {}).some((d) => APP_RUNTIME.test(d)) && !deps.some((d) => /^(electron|expo|react-native)$/.test(d))) ||
+  (!read("package.json") && /\[build-system\]|setup\(/.test(py) && !/django|flask|fastapi|streamlit|gradio|dash\b/i.test(py + read("requirements.txt"))));
+const kind = isLibrary ? "library" : isCli ? "cli" : null;
 const isWebApp = deps.some((d) => /^(next|vite|react-scripts|astro|nuxt|@sveltejs\/kit|@remix-run\/\w+|gatsby|@angular\/core|vue)$/.test(d)) || exists("index.html") ||
   /flask|django|rails|laravel|spring-boot|express/i.test(read("requirements.txt") + read("Gemfile") + read("composer.json") + read("pom.xml") + deps.join(" "));
+const repoKind = kind ?? (deps.some((d) => /^(expo|react-native)$/.test(d)) ? "mobile app" : isWebApp ? "web app" : "other");
+if (isLibrary) {
+  const q = reviewItems.find((r) => r.id === "shows.quality");
+  q.label = "Code examples show real use and run as written";
+  q.guide = "5: examples cover the main uses with realistic values, and they run as written. 3: examples exist but are toy snippets or skip the common cases. 0: no examples, or they don't run.";
+}
 
 // ------------------------------------------------------------ 1. First impression (20)
 const topics = (gh?.repositoryTopics ?? []).map((t) => t.name ?? t.topic?.name ?? t);
@@ -144,25 +159,36 @@ measure("first", "description", "GitHub description set", 2, gh ? (gh.descriptio
   "Add a one-line description in the repo's About box: what it does, not the stack.");
 measure("first", "topics", "3+ GitHub topics", 2, gh ? (topics.length >= 3 ? 2 : topics.length ? 1 : 0) : null, topics.join(", "),
   "Add 3–6 topics (the framework, the database, what kind of app it is) so it shows up in GitHub search.");
-measure("first", "live", "Live link in the About box", 2, gh && isWebApp ? (gh.homepageUrl?.trim() ? 2 : 0) : null, gh?.homepageUrl ?? (isWebApp ? "" : "not a web app"),
+measure("first", "live", "Live link in the About box", 2, gh && isWebApp && !isLibrary ? (gh.homepageUrl?.trim() ? 2 : 0) : null, gh?.homepageUrl ?? (isWebApp ? "" : "not a web app"),
   "Deploy it (Vercel, Netlify or a free tier) and put the URL in the About box. A link people can click beats any screenshot.");
 if (gh?.visibility === "PUBLIC") measure("first", "social", "Custom social preview image", 2, gh.usesCustomOpenGraphImage ? 2 : 0, "",
   "Upload a social preview (Settings → General → Social preview) so shared links show the app, not a grey card.");
 else if (gh && !gh.usesCustomOpenGraphImage) later.push("Upload a social preview image (Settings → General) once the repo is public; GitHub hides that setting on private repos");
 const topLine = firstShot ? nonEmptyLineOf(firstShot.line) : null;
-measure("first", "visual", "A screenshot or demo near the top", 3, !firstShot ? 0 : topLine <= 15 ? 3 : topLine <= 40 ? 1 : 0,
+// Code blocks in the README, with the non-empty line each starts on. Shell blocks are install and run steps, not usage.
+const codeBlocks = [];
+lines.forEach((l, i) => { const m = l.match(/^\s*```(\w*)/); if (m && lines.slice(0, i).filter((x) => /^\s*```/.test(x)).length % 2 === 0) codeBlocks.push({ lang: m[1].toLowerCase(), line: i }); });
+const usage = real ? codeBlocks.filter((b) => !/^(bash|sh|shell|console|zsh|text|txt|mermaid|diff|)$/.test(b.lang)) : [];
+if (isLibrary) {
+  const top = usage[0] ? nonEmptyLineOf(usage[0].line) : null;
+  measure("first", "visual", "A code example near the top", 3, top === null ? 0 : top <= 25 ? 3 : top <= 60 ? 1 : 0,
+    top === null ? "no code examples" : `first example on non-empty line ${top}`,
+    "Put a 5–10 line example that runs right under the pitch, so people see how it's used before they read the API.");
+} else measure("first", "visual", "A screenshot or demo near the top", 3, !firstShot ? 0 : topLine <= 15 ? 3 : topLine <= 40 ? 1 : 0,
   firstShot ? `first image on non-empty line ${topLine}` : real ? "no images" : "no real README",
   "Put the best screenshot or the demo GIF right under the title, so people see the app before they read.");
 
 // ------------------------------------------------------------ 2. Shows the work (20)
-measure("shows", "images", "Screenshots of the app", 5, [0, 2, 4, 4, 5][Math.min(shots.length, 4)], `${shots.length} image${shots.length === 1 ? "" : "s"} (badges and logos not counted)`,
+if (isLibrary) measure("shows", "images", "Usage examples", 5, [0, 2, 4, 4, 5][Math.min(usage.length, 4)], `${usage.length} code example${usage.length === 1 ? "" : "s"}`,
+  "Show the 3–5 main uses as short code examples, each with what it returns or prints.");
+else measure("shows", "images", "Screenshots of the app", 5, [0, 2, 4, 4, 5][Math.min(shots.length, 4)], `${shots.length} image${shots.length === 1 ? "" : "s"} (badges and logos not counted)`,
   "Add screenshots of the 3–5 things it does, one per feature, on desktop and phone if it's a web app.");
-measure("shows", "demo", "A demo GIF or video", 3, demo ? 3 : 0, "",
+measure("shows", "demo", "A demo GIF or video", 3, isLibrary && !demo ? null : demo ? 3 : 0, isLibrary && !demo ? "not expected for a library" : "",
   "Record a 10–15 second GIF of the main flow. It shows what screenshots can't: that it works.");
 const withAlt = shots.filter((m) => m.alt.trim().length >= 12 && !/^(image|screenshot|demo|video|img)\b\s*\d*$/i.test(m.alt.trim()));
 measure("shows", "alt", "Images have descriptive alt text", 2, shots.length ? Math.round((2 * withAlt.length) / shots.length) : null, `${withAlt.length} of ${shots.length}`,
   "Give every image alt text that says what it shows (\"Spending by category for March\"), for screen readers and for when images don't load.");
-measure("shows", "diagram", "An architecture diagram", 2, diagram ? 2 : 0, "",
+measure("shows", "diagram", "An architecture diagram", 2, isLibrary && !diagram ? null : diagram ? 2 : 0, isLibrary && !diagram ? "not expected for a library" : "",
   "Add a small Mermaid diagram of the real parts (browser, API, database, outside services) and how data moves between them.");
 
 // ------------------------------------------------------------ 3. Easy to run (20)
@@ -190,8 +216,16 @@ const usesEnv = appEnv.length > 0;
 // flags isn't secret, and it documents the variables like an example file does.
 const PUBLIC_ENV = /^(VITE|NEXT_PUBLIC|PUBLIC|REACT_APP|EXPO_PUBLIC|GATSBY|NUXT_PUBLIC|VUE_APP)_/;
 const envEntries = (f) => [...read(f).matchAll(/^\s*(?:export\s+)?([A-Za-z_]\w*)\s*=\s*["']?([^"'\n]*)/gm)].map((m) => [m[1], m[2].trim()]);
+// Templates often commit a .env of placeholders so the app starts right after cloning. A value is harmless when
+// it's a flag or number, a URL with no credentials in it, or (for a name that sounds secret) an obvious placeholder.
+const SECRET_NAME = /SECRET|PASSWORD|PASSWD|TOKEN|KEY|CREDENTIAL|PRIVATE|AUTH/i;
+const PLACEHOLDER = /^(my|your|change|replace|insert|put|enter|add)[-_ ]|change[-_ ]?me|example|placeholder|dummy|^(x+|\*+|\.\.\.|<[^>]*>|\[[^\]]*\]|todo|tbd|none|null|secret)$/i;
+const harmlessValue = (k, v) => !/:\/\/[^/\s]*:[^/\s]*@/.test(v) && (
+  /^(true|false|yes|no|on|off|\d+(\.\d+)?|development|production|preview|staging|test|debug|info|warn|error|)$/i.test(v) ||
+  PLACEHOLDER.test(v) ||
+  (!SECRET_NAME.test(k) && (/^https?:\/\/[^\s@?]+$/i.test(v) || /^[a-z]+([-_. ][a-z]+){0,5}$/i.test(v))));
 const publicEnvFile = (f) => /(^|\/)\.env/.test(f) && envEntries(f).length > 0 &&
-  envEntries(f).every(([k, v]) => PUBLIC_ENV.test(k) || STD_ENV.test(k) || /^(true|false|yes|no|on|off|\d+|development|production|test|)$/i.test(v));
+  envEntries(f).every(([k, v]) => PUBLIC_ENV.test(k) || STD_ENV.test(k) || harmlessValue(k, v));
 const envExample = tracked.find((f) => /(^|\/)\.env\.(example|sample|template)$|(^|\/)example\.env$/.test(f)) ?? tracked.find((f) => /(^|\/)\.env\.\w+$/.test(f) && publicEnvFile(f));
 const envInReadme = appEnv.filter((n) => readme.includes(n));
 measure("run", "env", "Env vars documented", 4, usesEnv ? (envExample ? 2 : 0) + (envInReadme.length >= appEnv.length / 2 ? 2 : envInReadme.length ? 1 : 0) : null,
@@ -408,6 +442,7 @@ console.log(
     {
       repo: gh?.nameWithOwner ?? path.basename(repo),
       visibility: gh?.visibility ?? "unknown",
+      kind: repoKind,
       score,
       cappedBy,
       measured: { points: measuredTotal, max: measuredMax },

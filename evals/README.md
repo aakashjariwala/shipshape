@@ -29,5 +29,5 @@ evals/e2e.sh /tmp/try "/shipshape"                    # stops at the plan check
 evals/e2e.sh /tmp/try "Yes, go ahead." <session-id>   # the full run
 ```
 
-A full run costs about $2–4 of usage. Read the final message, look at `docs/readme/`, and turn what went wrong into fixes. Repos it has been through: a SvelteKit + Supabase SaaS template and a Next.js + Supabase Turborepo monorepo on two hosts.
+A full run costs about $2–4 of usage. Read the final message, look at `docs/readme/`, and turn what went wrong into fixes. Each run loads a copy of this checkout without `.git`, like an installed plugin, so a run reports its Shipshape fixes as suggestions instead of committing them here. Repos it has been through: a SvelteKit + Supabase SaaS template, a Next.js + Supabase Turborepo monorepo on two hosts, a Python CLI (Poetry), an npm library, a Django/Wagtail site, an Expo app and a Manifest V2 Chrome extension.
 
