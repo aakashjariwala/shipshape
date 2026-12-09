@@ -7,6 +7,15 @@
 - **CI, if you want it.** When a repo has no CI, the plan now offers a GitHub Actions workflow. New `ci.mjs` finds the repo's own install, lint, type check, test and build commands (Node, Python, Java; root or app folders), runs each in a fresh clone with no `.env` files and a minimal environment, and writes `.github/workflows/ci.yml` with only the steps that passed, plus a README badge. Failures come back as findings with the reason. A failure on an older Python or Java than CI uses is marked unsure instead of dropped. 12 new tests.
 - Python test steps only go in when a test file has an actual test. Django's empty starter `tests.py` ran 0 tests on a real repo and still went green.
 - A 20-second demo of a real run (Listening Hub) in the README, and an MP4 for posts. `docs/brand/demo.mjs` rebuilds it, frame by frame.
+- **Browser extensions, Expo apps and CLIs.** `SKILL.md` covers capturing an extension through a preview page with a fake `chrome.*` API, an Expo app through its web build in phone frames, and a CLI from its own `--export-svg` output when `vhs` isn't installed.
+- `check.mjs` reports what kind of repo it is (`web app`, `mobile app`, `cli`, `library`).
+
+### Fixed
+- **Libraries are scored on code examples**, not screenshots, and aren't asked for a demo GIF, a diagram or a live link. A well-documented library lost about 13 points before.
+- **A template's committed `.env` of placeholders** (`my-secret-key`, a public demo API URL) no longer caps the score at 40. Real-looking values in secret-sounding names, and URLs with a password, still do.
+- **Framework debug pages are never saved.** A Django debug page was saved as a screenshot, and its environment dump showed a personal email. `capture.mjs` now skips Django, Werkzeug, Rails and Laravel debug pages, warns on HTTP errors, and names the page when `waitFor` times out.
+- `ci.mjs` upgrades pip in the venvs it makes, so a Poetry project installs and its tests run on Python 3.9, and it reads `poetry.lock`.
+- `evals/e2e.sh` loads a copy of the plugin without `.git`, so runs in parallel can't commit to or switch the branch of the Shipshape checkout.
 
 ## 0.5.0 (2026-12-08)
 
