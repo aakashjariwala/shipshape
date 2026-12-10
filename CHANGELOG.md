@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 (2026-12-10)
+
+CI, portfolio case studies, and five new kinds of repo.
 
 ### Added
 - **Case studies.** Shipshape can write `.shipshape/showcase.json` for a portfolio site (format in `templates/showcase.example.json`), and `showcase.mjs` checks it: required fields, the raw screens and demo it names, and a privacy scan of every line of text. 7 new tests.
@@ -9,6 +11,9 @@
 - A 20-second demo of a real run (Listening Hub) in the README, and an MP4 for posts. `docs/brand/demo.mjs` rebuilds it, frame by frame.
 - **Browser extensions, Expo apps and CLIs.** `SKILL.md` covers capturing an extension through a preview page with a fake `chrome.*` API, an Expo app through its web build in phone frames, and a CLI from its own `--export-svg` output when `vhs` isn't installed.
 - `check.mjs` reports what kind of repo it is (`web app`, `mobile app`, `cli`, `library`).
+
+### Changed
+- README: each of my repos' score with CI (81–90), the college projects it ran on, `ci.mjs` and `showcase.mjs` in the diagram, and the end-to-end evals.
 
 ### Fixed
 - **Libraries are scored on code examples**, not screenshots, and aren't asked for a demo GIF, a diagram or a live link. A well-documented library lost about 13 points before.

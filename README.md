@@ -6,7 +6,7 @@
 
 [![Test](https://github.com/aakashjariwala/shipshape/actions/workflows/test.yml/badge.svg)](https://github.com/aakashjariwala/shipshape/actions/workflows/test.yml)
 
-[What you get](#what-you-get) · [Works with](#works-with) · [Install](#install) · [How it works](#how-it-works) · [Changelog](CHANGELOG.md)
+[What you get](#what-you-get) · [Safe by default](#safe-by-default) · [Works with](#works-with) · [Install](#install) · [Use](#use) · [How it works](#how-it-works) · [Changelog](CHANGELOG.md)
 
 <img src="docs/gallery.jpg" alt="Listening Hub's README before a Shipshape run (setup steps only, repo score 35) next to after (title, pitch, badges and a desktop and phone screenshot, score 83), with five more of my repos below, each going from 19–46 to 75–85" width="100%">
 
@@ -28,6 +28,8 @@ I built it for my own repos, where all my best work was private and half of it h
 | Portfolio site | `create-next-app` boilerplate · score 24 | real README, Next.js security update · **75** | **81** |
 
 The README alone took them to 75–85. What was left was engineering, so Shipshape now offers CI: a GitHub Actions workflow that runs each repo's own lint, type check and build, plus tests where it has them. With that, all six score 81–90. For scale: polished solo projects like [Novel](https://github.com/steven-tey/novel) and [Screenity](https://github.com/alyssaxuu/screenity) score 67–75, and the best repo in the benchmark set, [Documenso](https://github.com/documenso/documenso), scores 88.
+
+It has also run on my six college projects, in stacks a long way from Next.js: React with Express + MongoDB, React with Firebase, Spring Boot with JSP, Django, Java Swing and Pygame. All six READMEs are merged and live.
 
 ## A run, start to finish
 
@@ -69,10 +71,10 @@ Shipshape has run on these, start to finish:
 | **CLIs and libraries** | A Python CLI (its own SVG output, framed), an npm library (scored on code examples, not screenshots) |
 | **Desktop and games** | Java Swing, Pygame (drawn off screen, never your desktop) |
 
-- **You need:** Claude Code, Node 20+, git, and an app that runs locally (or a public demo with no personal data). `ffmpeg` for the GIF, a signed-in `gh` for the GitHub part of the score.
+- **You need** an app that runs locally, or a public demo with no personal data. Tools are under [Install](#install).
 - **Systems:** macOS and Linux. Every change runs the tests and the [evals](evals/) on Linux. Windows is untested.
 - **Apps that need a database or paid API to run** get a sample mode: made-up data, only in local dev. That's app code, so it's its own commit and only happens after you say yes.
-- **Native mobile apps without a web build:** you supply the screenshots and Shipshape frames them. **CLIs and libraries** get real usage output instead of screenshots.
+- **Native mobile apps without a web build:** you supply the screenshots and Shipshape frames them. **CLIs** get framed screenshots of their own output, and **libraries** a usage example that runs.
 - **One limit to know:** the privacy scan reads the text on each page, not text inside images or charts. Claude looks at every image too, and you should before you publish.
 
 Stuck on your repo? [Open an issue](https://github.com/aakashjariwala/shipshape/issues/new?template=stuck.yml) with what it said.
@@ -126,6 +128,8 @@ flowchart LR
   capture --> privacy["privacy.mjs<br/>scan every page"]
   capture --> out["docs/readme/<br/>frames, hero, GIF, social card"]
   skill --> readme["README.md<br/>on a new branch"]
+  skill --> ci["ci.mjs<br/>CI workflow, if you want it"]
+  skill --> showcase["showcase.mjs<br/>case study for your portfolio"]
 ```
 
 - **`SKILL.md`** is the playbook: preflight, check the repo, understand the project, plan the capture and check the plan with you, capture and look at every image, write the README, fix the cheap stuff, deliver on a branch, then improve itself.
@@ -136,7 +140,7 @@ flowchart LR
 - **`privacy.mjs`** is the screenshot scan. It, `check.mjs`, `ci.mjs` and `showcase.mjs` have tests (`npm test` in `skills/shipshape`).
 - **`LESSONS.md`** is how it gets better with use. After each run, Claude fixes small, generic problems in the scripts or the playbook, and notes possible one-offs here. A lesson that comes up twice gets fixed for good. Changes land on a branch, like everything else.
 - **`templates/sample-mode/`** holds the in-memory Supabase client and the data skeleton the sample-mode recipe starts from.
-- **`evals/`** runs the capture on public repos it wasn't built for (Vite + Vue, a static Astro blog, a Flask app with a login), pinned to a commit: `evals/run.sh`. `evals/benchmarks.sh` re-scores the benchmark repos (Excalidraw, Documenso, Uptime Kuma, create-t3-app, Novel, Screenity, Taxonomy) from their stored reviews.
+- **`evals/`** runs the capture on public repos it wasn't built for (Vite + Vue, a static Astro blog, a Flask app with a login), pinned to a commit: `evals/run.sh`. `evals/e2e.sh` runs the whole skill the way a new user meets it, in a headless Claude Code session with only the plugin loaded and pushing blocked; it has covered a Python CLI, an npm library, a Django site, an Expo app and a Chrome extension. `evals/benchmarks.sh` re-scores the benchmark repos (Excalidraw, Documenso, Uptime Kuma, create-t3-app, Novel, Screenity, Taxonomy) from their stored reviews.
 
 ## License
 
