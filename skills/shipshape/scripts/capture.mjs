@@ -346,7 +346,24 @@ async function renderTo(page, html, file, opts = {}) {
       screen.style.background = `rgb(${r},${g},${b})`;
     }
   });
-  await page.locator("#stage").screenshot({ path: file, ...opts });
+  const buf = await page.locator("#stage").screenshot({ path: file, ...opts });
+  // Transparent shots must stay transparent outside the rounded frame: an opaque corner shows as a
+  // white (or colored) notch on GitHub's other theme. Read the four corners back and stop if any is solid.
+  if (opts.omitBackground) {
+    const alphas = await page.evaluate(async (src) => {
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      const c = document.createElement("canvas");
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      const ctx = c.getContext("2d");
+      ctx.drawImage(img, 0, 0);
+      const w = c.width - 1, h = c.height - 1;
+      return [[0, 0], [w, 0], [0, h], [w, h]].map(([x, y]) => ctx.getImageData(x, y, 1, 1).data[3]);
+    }, `data:image/png;base64,${buf.toString("base64")}`);
+    if (alphas.some((a) => a !== 0)) fail(`${rel(file)}: the corners should be transparent but have alpha ${alphas.join(", ")}.`);
+  }
   result.files.push(rel(file));
 }
 
