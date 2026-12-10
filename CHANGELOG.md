@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- **No more shared violet/teal backdrop.** The hero and social card sit on a deep shade of the app's own color, read from its button, nav bar and link colors (a map or photo fooled a pixel count), with the screenshot's pixels as a fallback. `theme.accent` sets it by hand. Inline screenshots have no backdrop, just the window with a thin border; `theme.inlineBackdrop: true` brings it back.
+- **The browser frame matches the page:** light chrome around a light page, dark around a dark one.
+- **Architecture diagrams are images.** New `diagram.mjs` draws a Mermaid diagram as light and dark SVGs in the app's color, with rounded boxes and labels the lines don't cross, shown with `<picture>`. GitHub puts pan and zoom controls on every ```` ```mermaid ```` block; images have none. Mermaid is now a dependency, and `doctor.mjs --fix` installs it. 9 new tests for the color helpers (`look.mjs`). Shipshape's own README diagram is drawn this way now.
+
 ## 0.6.0 (2026-12-10)
 
 CI, portfolio case studies, and five new kinds of repo.

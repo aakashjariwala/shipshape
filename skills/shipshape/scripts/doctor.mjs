@@ -56,12 +56,25 @@ const npmInstall = `npm install --prefix ${q(SKILL)}`;
 // Headless runs use Chromium's headless shell, so the full browser (another ~380 MB) isn't needed.
 const browserInstall = `npx --prefix ${q(SKILL)} playwright install --only-shell chromium`;
 
-if (!playwrightPath() && fix) {
+const mermaidPath = () => {
+  try {
+    return requireFromSkill.resolve("mermaid/dist/mermaid.min.js");
+  } catch {
+    return null;
+  }
+};
+// One npm install covers both: an older install has Playwright but not Mermaid.
+if ((!playwrightPath() || !mermaidPath()) && fix) {
   const r = run("npm", ["install", "--prefix", SKILL, "--no-audit", "--no-fund"], { timeout: 300_000, shell: process.platform === "win32" });
   fixed.push({ id: "playwright", ok: r.ok, ran: npmInstall, detail: r.ok ? "" : r.out.slice(-500) });
 }
 const pwPath = playwrightPath();
 add("playwright", "Playwright package installed", pwPath, { detail: pwPath ? "" : "not in the skill folder yet", fix: npmInstall });
+add("mermaid", "Mermaid installed (draws architecture diagrams)", mermaidPath(), {
+  required: false,
+  detail: mermaidPath() ? "" : "diagrams fall back to a ```mermaid block",
+  fix: npmInstall,
+});
 
 async function launchChromium() {
   try {
