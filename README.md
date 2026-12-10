@@ -18,16 +18,16 @@ Lots of tools write a README with AI, and Claude Code can do that from one promp
 
 I built it for my own repos, where all my best work was private and half of it had no README. The image above shows the first batch, done over two evenings, every PR reviewed and merged.
 
-| Repo | Before | After |
-|---|---|---|
-| Listening Hub (Spotify stats) | 19-line text README · score 35 | screenshots, demo GIF, diagram · **83** |
-| Money Hub (personal finance) | no README · score 23 | sample mode with a year of made-up money · **82** |
-| Wellness Hub (health and workouts) | 29-line text README · score 39 | sample mode, real health export untracked · **85** |
-| Life Hub (to-dos from Obsidian) | no README · score 19 | sample mode with made-up tasks · **80** |
-| Common Crumb (bakery pre-orders) | text-only README · score 46 | demo-data script for storefront and admin · **80** |
-| Portfolio site | `create-next-app` boilerplate · score 24 | real README, Next.js security update · **75** |
+| Repo | Before | After the README | With CI |
+|---|---|---|---|
+| Listening Hub (Spotify stats) | 19-line text README · score 35 | screenshots, demo GIF, diagram · **83** | **88** |
+| Money Hub (personal finance) | no README · score 23 | sample mode with a year of made-up money · **82** | **87** |
+| Wellness Hub (health and workouts) | 29-line text README · score 39 | sample mode, real health export untracked · **85** | **90** |
+| Life Hub (to-dos from Obsidian) | no README · score 19 | sample mode with made-up tasks · **80** | **85** |
+| Common Crumb (bakery pre-orders) | text-only README · score 46 | demo-data script for storefront and admin · **80** | **85** |
+| Portfolio site | `create-next-app` boilerplate · score 24 | real README, Next.js security update · **75** | **81** |
 
-For scale: polished solo projects like [Novel](https://github.com/steven-tey/novel) and [Screenity](https://github.com/alyssaxuu/screenity) score 67–75, and the best repo in the benchmark set, [Documenso](https://github.com/documenso/documenso), scores 88. What's left on mine is engineering: tests and CI, which a README can't add.
+The README alone took them to 75–85. What was left was engineering, so Shipshape now offers CI: a GitHub Actions workflow that runs each repo's own lint, type check and build, plus tests where it has them. With that, all six score 81–90. For scale: polished solo projects like [Novel](https://github.com/steven-tey/novel) and [Screenity](https://github.com/alyssaxuu/screenity) score 67–75, and the best repo in the benchmark set, [Documenso](https://github.com/documenso/documenso), scores 88.
 
 ## A run, start to finish
 
