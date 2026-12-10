@@ -17,6 +17,7 @@ import fs from "node:fs";
 import path from "node:path";
 import net from "node:net";
 import { scanText } from "./privacy.mjs";
+import { accentFromColors, accentFromPixels, backdrop, chrome } from "./look.mjs";
 
 const args = process.argv.slice(2);
 const flag = (name) => args.find((a) => a === `--${name}` || a.startsWith(`--${name}=`));
@@ -39,13 +40,16 @@ const baseUrl = (cfg.baseUrl ?? `http://127.0.0.1:${cfg.start?.port ?? 3000}`).r
 // A path is joined to baseUrl (or the page's own baseUrl, for apps on several hosts); a full URL is used as is.
 const urlFor = (p, base = baseUrl) => (/^https?:\/\//.test(p) ? p : base.replace(/\/$/, "") + p);
 const colorScheme = cfg.colorScheme ?? "dark";
+// theme.accent: the app's main color (picked from the hero screenshot when not set). The hero and social
+// card sit on a deep shade of it; theme.background overrides that with any CSS background. Inline
+// screenshots have no backdrop unless theme.inlineBackdrop is true.
 const theme = {
-  background:
-    "radial-gradient(1200px 600px at 10% -10%, rgba(124,92,255,.45), transparent 60%)," +
-    "radial-gradient(1000px 700px at 110% 110%, rgba(0,200,180,.30), transparent 60%), #09090b",
   displayUrl: cfg.displayUrl ?? new URL(baseUrl).host,
   ...cfg.theme,
 };
+// The window frame matches each screenshot: light chrome around a light page, dark around a dark one.
+let frame = chrome(colorScheme);
+let stageBg = theme.background ?? null; // set in frameImages once the accent is known
 const result = { outDir: rel(outDir), files: [], warnings: [], privacy: [] };
 const allPages = cfg.pages ?? [{ name: "home", path: "/" }];
 const pagesToTake = only ? allPages.filter((p) => only.includes(p.name)) : allPages;
@@ -187,12 +191,31 @@ async function capturePages(browser) {
         continue;
       }
       await scanPage(page, `${p.name} (${kind})`);
+      if (kind === "desktop") uiColors.push(...(await readUiColors(page)));
       await page.screenshot({ path: file, fullPage: Boolean(p.fullPage), animations: "disabled" });
       await page.close();
     }
   }
   await desktop.close();
   await mobile.close();
+}
+
+// The colors the app's own UI uses, for picking its accent: button backgrounds, nav bars, link text.
+const uiColorsFile = path.join(rawDir, "ui-colors.json");
+const uiColors = fs.existsSync(uiColorsFile) && only ? JSON.parse(fs.readFileSync(uiColorsFile, "utf8")) : [];
+async function readUiColors(page) {
+  return page.evaluate(() => {
+    const out = [];
+    const seen = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+    const take = (sel, prop, w) => {
+      for (const el of document.querySelectorAll(sel)) if (seen(el)) out.push([getComputedStyle(el)[prop], w]);
+    };
+    take('button, [role="button"], .btn, input[type="submit"], [class*="button"]', "backgroundColor", 4);
+    take('nav, header, [class*="navbar"], [class*="sidebar"]', "backgroundColor", 3);
+    take('a, nav a, h1, h2, [class*="badge"]', "color", 1);
+    take('button, .btn, [class*="button"]', "borderTopColor", 1);
+    return out.slice(0, 4000);
+  }).catch(() => []);
 }
 
 async function checkForErrors(page, p, status) {
@@ -235,9 +258,21 @@ async function frameImages(browser) {
   const page = await ctx.newPage();
   const pages = allPages;
 
+  // The app's accent: from the config, else from the hero's desktop screenshot.
+  const heroRaw = path.join(rawDir, `${cfg.hero || pages[0].name}-desktop.png`);
+  let accent = theme.accent ?? null;
+  if (uiColors.length) fs.writeFileSync(uiColorsFile, JSON.stringify(uiColors));
+  if (!accent) accent = accentFromColors(uiColors);
+  if (!accent && fs.existsSync(heroRaw)) accent = await sampleAccent(page, heroRaw);
+  result.accent = accent;
+  if (!stageBg) stageBg = backdrop(accent).css;
+  // diagram.mjs draws architecture diagrams in the same color.
+  fs.writeFileSync(path.join(workDir, "look.json"), JSON.stringify({ accent, colorScheme }, null, 2) + "\n");
+
   for (const p of pagesToTake) {
     const d = path.join(rawDir, `${p.name}-desktop.png`);
     const m = path.join(rawDir, `${p.name}-mobile.png`);
+    if (fs.existsSync(d)) frame = chrome((await brightness(page, d)) > 0.55 ? "light" : "dark");
     if (fs.existsSync(d)) await renderTo(page, browserFrameHtml(d, p.path, p.displayUrl), path.join(outDir, `${p.name}.png`));
     if (fs.existsSync(m)) await renderTo(page, phoneFrameHtml(m), path.join(outDir, `${p.name}-mobile.png`));
   }
@@ -250,6 +285,7 @@ async function frameImages(browser) {
   const hd = path.join(rawDir, `${heroName}-desktop.png`);
   const hm = path.join(rawDir, `${heroName}-mobile.png`);
   if (fs.existsSync(hd)) {
+    frame = chrome((await brightness(page, hd)) > 0.55 ? "light" : "dark");
     await renderTo(page, heroHtml(hd, fs.existsSync(hm) ? hm : null, heroPage?.displayUrl), path.join(outDir, "hero.png"));
     if (cfg.social !== false) {
       const social = await browser.newContext({ deviceScaleFactor: 1, viewport: { width: 1280, height: 640 } });
@@ -259,6 +295,37 @@ async function frameImages(browser) {
     }
   }
   await ctx.close();
+}
+
+// Mean brightness (0–1) of the top quarter of a screenshot, where the app's chrome and page background are.
+async function brightness(page, file) {
+  await page.setContent(`<img id="s" src="${dataUri(file)}">`, { waitUntil: "load" });
+  return page.evaluate(() => {
+    const img = document.getElementById("s");
+    const w = 160, h = Math.max(1, Math.round((img.naturalHeight / img.naturalWidth) * 160));
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    const g = c.getContext("2d");
+    g.drawImage(img, 0, 0, w, h);
+    const d = g.getImageData(0, 0, w, Math.max(1, Math.round(h / 4))).data;
+    let sum = 0;
+    for (let i = 0; i < d.length; i += 4) sum += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
+    return sum / (d.length / 4);
+  });
+}
+
+async function sampleAccent(page, file) {
+  await page.setContent(`<img id="s" src="${dataUri(file)}">`, { waitUntil: "load" });
+  const pixels = await page.evaluate(() => {
+    const img = document.getElementById("s");
+    const w = 240, h = Math.max(1, Math.round((img.naturalHeight / img.naturalWidth) * 240));
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    const g = c.getContext("2d");
+    g.drawImage(img, 0, 0, w, h);
+    return Array.from(g.getImageData(0, 0, w, h).data);
+  });
+  return accentFromPixels(pixels);
 }
 
 async function renderTo(page, html, file, opts = {}) {
@@ -283,20 +350,23 @@ async function renderTo(page, html, file, opts = {}) {
 const dataUri = (file) => `data:image/png;base64,${fs.readFileSync(file).toString("base64")}`;
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
-const baseCss = `
+// The stage is the backdrop. Hero and social card: the app-colored backdrop with a shadow under the
+// window. Inline shots ("plain"): transparent, a thin border instead of a shadow, so they sit cleanly
+// on GitHub in light and dark mode.
+const baseCss = (plain = false) => `
   *{box-sizing:border-box;margin:0}
   body{background:transparent;font-family:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",sans-serif}
-  #stage{display:inline-block;background:${theme.background};padding:56px}
-  .win{border-radius:14px;overflow:hidden;background:#18181b;
-       box-shadow:0 0 0 1px rgba(255,255,255,.08),0 30px 80px rgba(0,0,0,.55)}
-  .bar{height:40px;display:flex;align-items:center;gap:8px;padding:0 14px;background:#1f1f23;
-       border-bottom:1px solid rgba(255,255,255,.06)}
+  #stage{display:inline-block;background:${plain ? "transparent" : stageBg};padding:${plain ? "1px" : "56px"}}
+  .win{border-radius:${plain ? 10 : 14}px;overflow:hidden;background:${frame.win};
+       box-shadow:0 0 0 1px ${frame.line}${plain ? "" : ",0 30px 80px rgba(0,0,0,.55)"}}
+  .bar{height:40px;display:flex;align-items:center;gap:8px;padding:0 14px;background:${frame.bar};
+       border-bottom:1px solid ${frame.line}}
   .dot{width:12px;height:12px;border-radius:50%}
-  .url{margin-left:18px;flex:1;max-width:420px;height:24px;border-radius:7px;background:#2a2a2f;
-       color:#a1a1aa;font-size:12px;display:flex;align-items:center;padding:0 12px}
+  .url{margin-left:18px;flex:1;max-width:420px;height:24px;border-radius:7px;background:${frame.url};
+       color:${frame.urlText};font-size:12px;display:flex;align-items:center;padding:0 12px}
   .win img{display:block}
   .phone{border-radius:54px;padding:12px;background:#0b0b0d;
-         box-shadow:0 0 0 2px #2b2b30,0 30px 80px rgba(0,0,0,.6);position:relative}
+         box-shadow:0 0 0 2px #2b2b30${plain ? "" : ",0 30px 80px rgba(0,0,0,.6)"};position:relative}
   .screen{border-radius:42px;overflow:hidden;background:#000;display:flex;flex-direction:column}
   .screen .sb{flex:none}
   .screen img{display:block}
@@ -304,8 +374,10 @@ const baseCss = `
           border-radius:20px;background:#000}
 `;
 
+const plainInline = !theme.inlineBackdrop;
+
 function browserFrameHtml(file, urlPath, displayUrl = theme.displayUrl, width = 1100) {
-  return `<style>${baseCss}</style><div id="stage">
+  return `<style>${baseCss(plainInline)}</style><div id="stage">
     <div class="win" style="width:${width}px">
       <div class="bar"><span class="dot" style="background:#ff5f57"></span><span class="dot" style="background:#febc2e"></span>
         <span class="dot" style="background:#28c840"></span><span class="url">${esc(displayUrl)}${esc(urlPath === "/" || /^https?:/.test(urlPath) ? "" : urlPath)}</span></div>
@@ -323,7 +395,7 @@ function phoneScreen(file, width) {
 }
 
 function phoneFrameHtml(file, width = 300) {
-  return `<style>${baseCss}</style><div id="stage" style="padding:56px 80px">
+  return `<style>${baseCss(plainInline)}</style><div id="stage" style="padding:${plainInline ? "2px" : "56px 80px"}">
     <div class="phone" style="width:${width + 24}px"><div class="island"></div>${phoneScreen(file, width)}</div></div>`;
 }
 
@@ -332,7 +404,7 @@ function heroHtml(desktop, mobile, displayUrl = theme.displayUrl) {
     ? `<div class="phone" style="width:254px;position:absolute;right:40px;bottom:40px"><div class="island" style="width:90px;height:26px;top:22px"></div>
          ${phoneScreen(mobile, 230)}</div>`
     : "";
-  return `<style>${baseCss}</style><div id="stage" style="position:relative;padding:56px ${mobile ? 150 : 56}px 56px 56px">
+  return `<style>${baseCss()}</style><div id="stage" style="position:relative;padding:56px ${mobile ? 150 : 56}px 56px 56px">
     <div class="win" style="width:1100px">
       <div class="bar"><span class="dot" style="background:#ff5f57"></span><span class="dot" style="background:#febc2e"></span>
         <span class="dot" style="background:#28c840"></span><span class="url">${esc(displayUrl)}</span></div>
@@ -341,7 +413,7 @@ function heroHtml(desktop, mobile, displayUrl = theme.displayUrl) {
 
 function socialHtml(desktop) {
   const s = cfg.social ?? {};
-  return `<style>${baseCss}
+  return `<style>${baseCss()}
     #stage{width:1280px;height:640px;padding:0;position:relative;overflow:hidden}
     .txt{position:absolute;left:72px;top:0;bottom:0;width:470px;display:flex;flex-direction:column;justify-content:center;color:#fafafa}
     h1{font-size:64px;line-height:1.02;letter-spacing:-.03em;font-weight:750}
