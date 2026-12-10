@@ -68,7 +68,7 @@ Write `.shipshape/capture.json` (and make sure `.shipshape/` is in `.gitignore`)
     { "click": "text=History", "after": 1200 }
   ],
   "social": { "title": "Project Name", "tagline": "One-line pitch.", "tags": ["Next.js", "Supabase"] },
-  "theme": { "background": "<optional CSS background>" }
+  "theme": { "accent": "#3dcb8c" }
 }
 ```
 
@@ -83,7 +83,7 @@ Write `.shipshape/capture.json` (and make sure `.shipshape/` is in `.gitignore`)
 - Pages: 2–5, each showing one feature. Per-page options: `waitFor` (selector), `before` (steps like the flow's, e.g. open a tab), `settleMs`, `fullPage`, `mobile: false`, `desktop: false`. Apps on several hosts (a dashboard on `dash.localhost`, public pages on `acme.localhost`) need one config: give those pages their own `baseUrl` and `displayUrl`, and use full URLs in the flow's `goto`. `"hero": false` skips the hero and social card.
 - Flow steps (also usable in a page's `before`): `goto`, `wait`, `click`, `hover`, `type: [selector, text]`, `fill: [selector, value]` (sets it at once; use for date and time inputs), `select: [selector, option value]`, `upload: [selector, file path from the repo root]`, `press`, `scroll` (+`duration`), `scrollTo` (+`offset`: px of space left above the element, default 80), and `{ "if": selector, "then": [steps] }` to run steps only when something is showing (e.g. log in to a local admin with a test password from the env you set, only when the login form is there); any step can add `after` (ms). Click by `href`, id or `data-*` attribute where you can; `text=` selectors break when the copy changes. Aim for 8–15 seconds showing the main thing the app does. No login screens, no long waits.
 - `privacy.allow`: text the scan may ignore, as plain strings or `"/regex/"`, e.g. `{ "privacy": { "allow": ["me@mysite.dev"] } }`. Only with the user's yes.
-- Theme: the default is a dark violet/teal gradient. If the app has a strong brand color, pick a background that fits it.
+- Theme: the hero and social card sit on a deep shade of the app's own color, picked from the hero screenshot. If it picks the wrong color (a photo, a status badge), set `theme.accent` to the brand color. `theme.background` takes any CSS background instead. Inline screenshots have no backdrop: just the window with a thin border, so a README of several shots doesn't repeat the same gradient. `"theme": { "inlineBackdrop": true }` puts them on the backdrop too. The browser frame matches each screenshot: light around a light page, dark around a dark one.
 
 **Check the plan with the user before running anything.** One short message, 8 lines at most:
 - how it will run: the start command, and where the sample data comes from (existing demo mode, a seed script in `.shipshape/`, or a sample mode you'd add to the app's code)
@@ -109,7 +109,7 @@ Follow `$SKILL/templates/README.template.md`. Rules:
 - Plain, specific sentences. No "blazing fast", "seamless", "revolutionary", "powerful", no emoji walls, no badge spam (3–5 useful badges at most).
 - Every feature claim has to be true in the code. Don't invent features, numbers or users.
 - Keep anything that's true and useful from the old README (setup steps, env notes, gotchas). Put it under **Run it locally** / **How it works**.
-- Architecture: one small Mermaid diagram (`flowchart LR`) of the real parts. Skip it for tiny projects.
+- Architecture: one small Mermaid diagram (`flowchart LR`) of the real parts. Skip it for tiny projects. Write it to `docs/readme/architecture.mmd` and draw it with `node "$SKILL/scripts/diagram.mjs" docs/readme/architecture.mmd`: it makes a light and a dark SVG in the app's color (from `.shipshape/look.json`, written by the capture) and prints the `<picture>` markup to paste, with your alt text. Don't paste a ```` ```mermaid ```` block: GitHub shows pan and zoom controls on every one, and styles it its own way. Look at both SVGs. If `diagram.mjs` fails (no Mermaid installed), fall back to the block and say so.
 - Env vars: a table built from `.env.example`. Names and what they're for, never values.
 - Images: relative paths (`docs/readme/hero.png`), alt text that says what's shown, `width` on the phone shots so they sit side by side.
 

@@ -1,0 +1,10 @@
+flowchart LR
+  skill["SKILL.md<br/>(the steps Claude follows)"] --> check["check.mjs<br/>score and secret scan"]
+  skill --> cfg[".shipshape/capture.json<br/>pages, demo flow, env"]
+  cfg --> capture["capture.mjs<br/>Playwright + ffmpeg"]
+  capture --> privacy["privacy.mjs<br/>scan every page"]
+  capture --> out["docs/readme/<br/>frames, hero, GIF, card"]
+  skill --> readme["README.md<br/>on a new branch"]
+  skill --> diagram["diagram.mjs<br/>light + dark diagrams"]
+  skill --> ci["ci.mjs<br/>CI workflow, if you want it"]
+  skill --> showcase["showcase.mjs<br/>portfolio case study"]
