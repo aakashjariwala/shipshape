@@ -4,6 +4,7 @@
   "type": "module",
   "description": "Scripts used by the shipshape skill",
   "dependencies": {
+    "mermaid": "^11.17.2",
     "playwright": "^1.58.0"
   },
   "scripts": {

@@ -45,15 +45,19 @@ Two or three sentences. The problem, and what this does about it. Personal is fi
 
 ## How it works
 
-<!-- One small Mermaid diagram of the real parts, then 3–6 bullets on the interesting bits. -->
+<!-- One small diagram of the real parts, then 3–6 bullets on the interesting bits.
+     Source in docs/readme/architecture.mmd, e.g.
+       flowchart LR
+         A[Browser] --> B[Next.js app on Vercel]
+         B --> C[(Supabase Postgres)]
+         D[Cron every 15 min] --> B
+         B --> E[External API]
+     drawn with scripts/diagram.mjs, which prints this markup: -->
 
-```mermaid
-flowchart LR
-  A[Browser] --> B[Next.js app on Vercel]
-  B --> C[(Supabase Postgres)]
-  D[Cron every 15 min] --> B
-  B --> E[External API]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/architecture-dark.svg">
+  <img src="docs/readme/architecture-light.svg" alt="How the parts connect: the browser talks to the Next.js app on Vercel, which reads Supabase Postgres and an external API; a cron job calls the app every 15 minutes">
+</picture>
 
 - **The interesting part:** how a tricky thing is solved, in one or two sentences.
 - Where data comes from and how often it updates.
