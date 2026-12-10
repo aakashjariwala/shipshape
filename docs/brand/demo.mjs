@@ -9,6 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { readmeWindows } from "./readme-windows.mjs";
+import { backdrop } from "../../skills/shipshape/scripts/look.mjs";
 const { chromium } = await import(new URL("../../skills/shipshape/node_modules/playwright/index.mjs", import.meta.url));
 
 const code = process.argv.find((a) => a.startsWith("--code="))?.slice(7) || path.join(os.homedir(), "Code");
@@ -68,7 +69,7 @@ const mono = "ui-monospace,'SF Mono',SFMono-Regular,Menlo,monospace";
 const html = `<!doctype html><html><head><style>
 * { box-sizing: border-box; }
 body { margin: 0; width: ${W}px; height: ${H}px; overflow: hidden; font-family: -apple-system,'SF Pro Display',Inter,sans-serif; color: #e9ecf2;
-  background: radial-gradient(900px 500px at 5% -10%, rgba(124,92,255,.45), transparent 60%), radial-gradient(800px 520px at 105% 110%, rgba(0,200,180,.28), transparent 60%), #09090b; }
+  background: ${backdrop("#5BC79B").css}; }
 .term { position: absolute; left: 36px; top: 36px; width: 520px; height: 648px; background: rgba(13,13,17,.92); border: 1px solid rgba(255,255,255,.1); border-radius: 14px; overflow: hidden; box-shadow: 0 30px 70px rgba(0,0,0,.5); }
 .bar { height: 38px; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-bottom: 1px solid rgba(255,255,255,.08); color: #8d96a0; font-size: 12.5px; }
 .dot { width: 11px; height: 11px; border-radius: 50%; }
@@ -90,7 +91,7 @@ body { margin: 0; width: ${W}px; height: ${H}px; overflow: hidden; font-family: 
 .row { display: grid; grid-template-columns: 150px 1fr 40px; align-items: center; gap: 14px; margin: 15px 0; font-size: 15px; }
 .track { position: relative; height: 10px; border-radius: 6px; background: rgba(255,255,255,.07); }
 .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; }
-.ghost { background: rgba(255,255,255,.18); } .now { background: linear-gradient(90deg,#7c5cff,#2fd3b2); }
+.ghost { background: rgba(255,255,255,.18); } .now { background: #5bd6a0; }
 .val { text-align: right; color: #e9ecf2; font-variant-numeric: tabular-nums; }
 .small { font-size: 14px; color: #a1a7b8; line-height: 1.6; }
 </style></head><body>
