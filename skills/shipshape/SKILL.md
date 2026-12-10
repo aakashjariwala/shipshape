@@ -97,7 +97,7 @@ Wait for a yes, and take any changes into the config. Skip this only for a refre
 ### 4. Capture
 Run `node "$SKILL/scripts/capture.mjs" .shipshape/capture.json`. Then **look at every image it lists** (Read the PNGs). Check for: error pages, loading spinners, empty states, cookie banners, dev overlays (the Next.js "N" badge or error toast), and any personal data. Read the `privacy` list in the output too: it catches text you might miss, but not numbers in charts or text inside images, so it doesn't replace looking. Fix the config (selectors, waits, `before` steps, env) and run again until every image is good and `privacy` is empty. Delete images you won't use.
 
-While fixing one page, `--only=<page>[,<page>]` retakes just those pages and `--no-demo` skips the GIF, which saves most of the time. `--demo-only` remakes just the GIF.
+While fixing one page, `--only=<page>[,<page>]` retakes just those pages and `--no-demo` skips the GIF, which saves most of the time. `--demo-only` remakes just the GIF. `--frame-only` re-frames the last raw screenshots without starting the app, for a theme change.
 
 Optional knobs: `gifWidth` (default 960), `gifFps` (default 20), `desktopViewport`, `demoViewport`. The demo is recorded at 2x with each frame's real timing, and the GIF drops to 15 or 12 fps on its own if it would pass 8 MB. Leave `gifWidth` alone: a GIF narrower than the README column gets scaled up and looks blurry. If it's still too big, check for ambient animation (drifting background glows, shimmer): `"reducedMotion": true` records with prefers-reduced-motion on. Otherwise shorten the flow or cut long scrolls.
 
