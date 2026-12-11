@@ -20,6 +20,7 @@ import path from "node:path";
 import net from "node:net";
 import { scanText } from "./privacy.mjs";
 import { accentFromColors, accentFromPixels, backdrop, chrome } from "./look.mjs";
+import { planCamera, cameraAt, cursorAt, captionAt, stageTransform } from "./demo.mjs";
 
 const args = process.argv.slice(2);
 const flag = (name) => args.find((a) => a === `--${name}` || a.startsWith(`--${name}=`));
@@ -524,16 +525,53 @@ async function recordDemo(browser) {
     recording = true;
     await cdp.send("Page.startScreencast", { format: "jpeg", quality: 92, maxWidth: size.width * scale, maxHeight: size.height * scale, everyNthFrame: 1 });
   };
+  // What happens when, for the zoom, cursor and captions: each target's box is read just before the
+  // action, so the camera knows where the click lands.
+  const events = [];
+  const urls = [];
+  let t0 = null;
+  const since = () => (t0 === null ? 0 : now() - t0);
+  const rec = async (pg, s) => {
+    if (s.caption !== undefined) events.push({ t: since(), kind: "caption", text: s.caption });
+    if (t0 === null) return;
+    if (s.goto || s.scroll !== undefined || s.scrollTo) events.push({ t: since(), kind: "break" });
+    const sel = s.click ?? s.hover ?? s.type?.[0] ?? s.select?.[0] ?? s.fill?.[0];
+    if (!sel) return;
+    const loc = pg.locator(sel).first();
+    await loc.scrollIntoViewIfNeeded({ timeout: 5000 }).catch(() => {});
+    let box = await loc.boundingBox().catch(() => null);
+    // Typing into a wide field: frame where the text appears (its left end), not the whole field.
+    if (box && (s.type || s.fill) && box.width > 360) box = { ...box, width: 360 };
+    if (box) events.push({ t: since(), kind: "target", box, click: Boolean(s.click), ...(s.zoom === false && { zoom: false }) });
+  };
   for (const [i, step] of cfg.flow.entries()) {
-    await runStep(page, step);
+    const urlBefore = page.url();
+    const n = events.length;
+    await runStep(page, step, rec);
+    const added = events.slice(n);
+    // A click that opens another page (a tab bar, a nav link) isn't zoomed: zooming in on a tab just to
+    // land on a loading screen is what made demos feel jumpy. The camera stays out for the new page.
+    const clicked = added.findLast((e) => e.kind === "target" && e.click);
+    if (clicked && page.url() !== urlBefore) {
+      clicked.zoom = false;
+      events.push({ t: clicked.t + 0.15, kind: "break" });
+    }
+    // Typing takes a while: the camera holds until it's done, not just until it starts.
+    const done = Math.max(0, since() - (step.after ?? 0) / 1000);
+    for (const e of added) if (e.kind === "target" && !e.click) e.end = Math.max(e.t, done);
     if (step.goto || step.click || step.if) await scanPage(page, `demo step ${i + 1}`);
     // Start after the first page has loaded, so the demo doesn't open on a blank screen.
     if (!recording && step.goto) {
       await page.waitForTimeout(400);
       await startRecording();
+      t0 = now();
     }
+    urls.push({ t: since(), url: page.url() });
   }
-  if (!recording) await startRecording();
+  if (!recording) {
+    await startRecording();
+    t0 = now();
+  }
   await page.waitForTimeout(1200);
   const endAt = now();
   await cdp.send("Page.stopScreencast").catch(() => {});
@@ -548,24 +586,33 @@ async function recordDemo(browser) {
     result.warnings.push("ffmpeg not found, so no GIF/MP4 was made. Install it (brew install ffmpeg) and run again.");
     return;
   }
-  // Frames only arrive when something changes, so give each one its real on-screen time.
-  const list = path.join(framesDir, "frames.txt");
-  const lines = ["ffconcat version 1.0"];
-  frames.forEach((f, i) => {
-    const next = i + 1 < frames.length ? frames[i + 1].t : endAt;
-    lines.push(`file '${path.basename(f.file)}'`, `duration ${Math.max(next - f.t, 0.001).toFixed(4)}`);
-  });
-  lines.push(`file '${path.basename(frames.at(-1).file)}'`);
-  fs.writeFileSync(list, lines.join("\n") + "\n");
+  let input, outWidth = size.width;
+  if (cfg.plainDemo) {
+    if (events.some((e) => e.kind === "caption")) result.warnings.push("plainDemo is on, so the flow's captions aren't shown.");
+    // Frames only arrive when something changes, so give each one its real on-screen time.
+    const list = path.join(framesDir, "frames.txt");
+    const lines = ["ffconcat version 1.0"];
+    frames.forEach((f, i) => {
+      const next = i + 1 < frames.length ? frames[i + 1].t : endAt;
+      lines.push(`file '${path.basename(f.file)}'`, `duration ${Math.max(next - f.t, 0.001).toFixed(4)}`);
+    });
+    lines.push(`file '${path.basename(frames.at(-1).file)}'`);
+    fs.writeFileSync(list, lines.join("\n") + "\n");
+    input = ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", list];
+  } else {
+    const staged = await composeDemo(browser, { frames, events, urls, t0, endAt, size, scale, framesDir });
+    input = ["-y", "-loglevel", "error", "-framerate", String(STAGE_FPS), "-i", staged.pattern];
+    outWidth = staged.width;
+    result.demoZooms = staged.zooms;
+  }
 
   // A phone-sized demo sits in a README at about 300 px wide, so 960 px only adds megabytes.
   const width = cfg.gifWidth ?? (size.width < 600 ? PHONE_GIF_WIDTH : GIF_WIDTH);
   const fps = cfg.gifFps ?? GIF_FPS;
   const gif = path.join(outDir, "demo.gif");
   const mp4 = path.join(workDir, "demo.mp4");
-  const input = ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", list];
   result.gifFps = makeGif(ffmpeg, input, gif, { width, fps });
-  execFileSync(ffmpeg, [...input, "-vf", `fps=30,scale=${size.width * scale}:-2:flags=lanczos`,
+  execFileSync(ffmpeg, [...input, "-vf", `fps=30,scale=${outWidth * scale}:-2:flags=lanczos`,
     "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-movflags", "+faststart", mp4]);
   result.files.push(rel(gif));
   result.demoMp4 = rel(mp4);
@@ -600,11 +647,119 @@ function makeGif(ffmpeg, input, gif, { width, fps }) {
   return Math.min(fps, 12);
 }
 
-async function runStep(page, s) {
+const STAGE_FPS = 30;
+
+/**
+ * Re-renders the recording on a stage: the app in a window on the hero's backdrop, a camera that zooms
+ * in where each action lands and eases back out, a cursor that glides to each target and ripples on
+ * clicks, and the flow's captions. Writes one JPEG per 1/30 s; frames that don't change are copied.
+ */
+async function composeDemo(browser, { frames, events, urls, t0, endAt, size, scale, framesDir }) {
+  const phone = size.width < 600;
+  const pad = Math.round(size.width * (phone ? 0.06 : 0.05));
+  const bar = phone ? 0 : 36;
+  const winW = size.width - 2 * pad;
+  const k = winW / size.width;
+  const imgH = Math.round(size.height * k);
+  // Captions get their own strip under the window, so they never cover the app.
+  const capSpace = events.some((e) => e.kind === "caption" && e.text) ? (phone ? 44 : 58) : 0;
+  const stage = { width: size.width, height: imgH + bar + 2 * pad + capSpace };
+  const toStage = (p) => ({ x: pad + k * p.x, y: pad + bar + k * p.y });
+  const duration = endAt - t0;
+  const zoom = cfg.zoom !== false;
+  const keys = zoom ? planCamera(events, size, { maxZoom: cfg.maxZoom ?? (phone ? 1.3 : 1.4), end: duration }) : [{ t: 0, z: 1, x: 0, y: 0 }];
+
+  const ctx = await browser.newContext({ viewport: stage, deviceScaleFactor: scale });
+  const page = await ctx.newPage();
+  const win = chrome((await brightness(page, frames[0].file)) > 0.55 ? "light" : "dark");
+  let accent = theme.accent;
+  const look = path.join(workDir, "look.json");
+  if (!accent && fs.existsSync(look)) accent = JSON.parse(fs.readFileSync(look, "utf8")).accent;
+  const bg = theme.background ?? stageBg ?? backdrop(accent).css;
+  const host = (u) => {
+    try {
+      const url = new URL(u);
+      return (u.startsWith(baseUrl) ? theme.displayUrl : url.host) + (url.pathname === "/" ? "" : url.pathname) + url.search;
+    } catch { return theme.displayUrl; }
+  };
+  const html = `<!doctype html><meta charset="utf-8"><style>
+  html,body{margin:0;width:${stage.width}px;height:${stage.height}px;overflow:hidden;background:${bg}}
+  #wrap{position:absolute;left:0;top:0;width:${stage.width}px;height:${stage.height}px;transform-origin:0 0}
+  #win{position:absolute;left:${pad}px;top:${pad}px;width:${winW}px;border-radius:${phone ? 26 : 12}px;overflow:hidden;
+       background:${win.win};box-shadow:0 0 0 1px ${win.line},0 24px 70px rgba(0,0,0,.5)}
+  .bar{height:${bar}px;display:${bar ? "flex" : "none"};align-items:center;gap:7px;padding:0 13px;background:${win.bar};
+       border-bottom:1px solid ${win.line};box-sizing:border-box}
+  .dot{width:11px;height:11px;border-radius:50%}
+  #url{margin-left:16px;flex:1;max-width:400px;height:22px;border-radius:6px;background:${win.url};color:${win.urlText};
+       font:12px/22px system-ui,-apple-system,sans-serif;padding:0 11px;white-space:nowrap;overflow:hidden}
+  #shot{display:block;width:${winW}px;height:${imgH}px}
+  #cur{position:absolute;left:0;top:0;width:${Math.round((phone ? 18 : 24) * k)}px;transform-origin:0 0;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
+  #rip{position:absolute;left:0;top:0;border-radius:50%;border:2px solid rgba(255,255,255,.95);background:rgba(255,255,255,.28);
+       box-shadow:0 0 0 1px rgba(0,0,0,.25);opacity:0}
+  #cap{position:absolute;left:50%;bottom:${Math.round(capSpace ? (pad + capSpace) / 2 - (phone ? 17 : 24) : pad * 0.42)}px;transform:translateX(-50%);padding:${phone ? "8px 16px" : "12px 28px"};
+       border-radius:999px;background:rgba(12,12,14,.84);color:#fff;border:1px solid rgba(255,255,255,.14);
+       font:600 ${phone ? 16 : 27}px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:-.01em;white-space:nowrap;
+       box-shadow:0 10px 30px rgba(0,0,0,.35);opacity:0}
+  </style>
+  <div id="wrap"><div id="win"><div class="bar"><span class="dot" style="background:#ff5f57"></span><span class="dot" style="background:#febc2e"></span><span class="dot" style="background:#28c840"></span><div id="url"></div></div><img id="shot"></div>
+  <div id="rip"></div>
+  <svg id="cur" viewBox="0 0 14 21"><path d="M1 1v16.2l4.1-3.9 2.9 6.6 2.6-1.1-2.8-6.5h5.6z" fill="#fff" stroke="#111" stroke-width="1.2" stroke-linejoin="round"/></svg></div>
+  <div id="cap"></div>
+  <script>
+  const $ = (id) => document.getElementById(id);
+  window.show = async (s) => {
+    if ($("shot").dataset.src !== s.src) { $("shot").src = s.src; $("shot").dataset.src = s.src; await $("shot").decode().catch(() => {}); }
+    $("wrap").style.transform = "translate(" + s.tx + "px," + s.ty + "px) scale(" + s.z + ")";
+    $("url").textContent = s.url;
+    const c = s.cursor;
+    $("cur").style.opacity = c ? c.opacity : 0;
+    if (c) $("cur").style.transform = "translate(" + c.x + "px," + c.y + "px) scale(" + (c.press ? 0.86 : 1) + ")";
+    const r = c && c.ripple !== null ? c.ripple : null;
+    $("rip").style.opacity = r === null ? 0 : 0.95 * (1 - r);
+    if (r !== null) { const d = (14 + 40 * r) * ${k}; $("rip").style.width = $("rip").style.height = d + "px"; $("rip").style.transform = "translate(" + (c.x - d / 2) + "px," + (c.y - d / 2) + "px)"; }
+    $("cap").style.opacity = s.cap ? s.cap.opacity : 0;
+    if (s.cap) $("cap").textContent = s.cap.text;
+  };
+  </script>`;
+  fs.writeFileSync(path.join(framesDir, "stage.html"), html);
+  await page.goto("file://" + path.join(framesDir, "stage.html"), { waitUntil: "load" });
+
+  const outDir2 = path.join(framesDir, "stage");
+  fs.mkdirSync(outDir2, { recursive: true });
+  const n = Math.max(1, Math.ceil(duration * STAGE_FPS));
+  let fi = 0, prevKey = null, prevFile = null;
+  for (let i = 0; i < n; i++) {
+    const t = i / STAGE_FPS;
+    while (fi + 1 < frames.length && frames[fi + 1].t - t0 <= t) fi++;
+    const cam = cameraAt(keys, t);
+    const { tx, ty, z } = stageTransform(cam, stage, toStage);
+    const cur = cursorAt(events, t, size);
+    const cursor = cur && { ...toStage(cur), opacity: cur.opacity, ripple: cur.ripple, press: cur.press };
+    const url = host(urls.findLast((u) => u.t <= t)?.url ?? urls[0]?.url ?? baseUrl);
+    const state = { src: path.basename(frames[fi].file), tx: +tx.toFixed(2), ty: +ty.toFixed(2), z: +z.toFixed(4), url,
+      cursor: cursor && { x: +cursor.x.toFixed(1), y: +cursor.y.toFixed(1), opacity: +cursor.opacity.toFixed(2), ripple: cursor.ripple === null ? null : +cursor.ripple.toFixed(2), press: cursor.press },
+      cap: (() => { const c = captionAt(events, t, duration); return c && { text: c.text, opacity: +c.opacity.toFixed(2) }; })() };
+    const file = path.join(outDir2, `c${String(i).padStart(5, "0")}.jpg`);
+    const key = JSON.stringify(state);
+    if (key === prevKey) fs.copyFileSync(prevFile, file);
+    else {
+      await page.evaluate((s) => window.show(s), state);
+      await page.screenshot({ path: file, type: "jpeg", quality: 92 });
+    }
+    prevKey = key;
+    prevFile = file;
+  }
+  await ctx.close();
+  return { pattern: path.join(outDir2, "c%05d.jpg"), width: stage.width, zooms: keys.filter((k2, j) => k2.z === 1 && keys[j + 1]?.z > 1).length };
+}
+
+// rec(page, step), when given, runs before each step: the demo uses it to note where actions land.
+async function runStep(page, s, rec) {
+  if (rec) await rec(page, s);
   if (s.if) {
     // Conditional steps, e.g. log in only when the login form is showing.
     const shown = await page.locator(s.if).first().isVisible({ timeout: 2000 }).catch(() => false);
-    if (shown) for (const t of s.then ?? []) await runStep(page, t);
+    if (shown) for (const t of s.then ?? []) await runStep(page, t, rec);
     return;
   }
   if (s.goto) await page.goto(urlFor(s.goto), { waitUntil: "networkidle", timeout: 90_000 });
