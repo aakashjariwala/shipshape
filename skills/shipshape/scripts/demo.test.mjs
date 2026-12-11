@@ -14,8 +14,11 @@ test("zooms in on a small target and back out", () => {
   assert.equal(cameraAt(keys, 9.5).z, 1);
 });
 
-test("big targets don't zoom", () => {
+test("tall targets don't zoom; wide ones zoom on the click point", () => {
   assert.equal(zoomFor({ x: 0, y: 0, width: 1000, height: 600 }, view, 1.8), 1);
+  const phone = { width: 393, height: 852 };
+  assert.equal(zoomFor({ x: 20, y: 600, width: 350, height: 44 }, phone, 1.5), 1.5, "full-width phone button");
+  assert.ok(zoomFor({ x: 0, y: 0, width: 1100, height: 40 }, view, 1.8) > 1.15, "long text field");
   assert.equal(planCamera([{ t: 2, kind: "target", box: { x: 0, y: 0, width: 1000, height: 600 } }], view).length, 1);
 });
 
@@ -70,4 +73,9 @@ test("the stage never shows past its edges when zoomed", () => {
   const far = stageTransform({ z: 1.8, x: 1280, y: 884 }, stage, id);
   assert.equal(Math.round(far.tx), Math.round(1280 * -0.8));
   assert.deepEqual(stageTransform({ z: 1, x: 640, y: 400 }, stage, id), { tx: 0, ty: 0, z: 1 });
+});
+
+test("a step can opt out of zooming", () => {
+  const keys = planCamera([{ t: 3, kind: "target", box: btn(100, 100), click: true, zoom: false }], view, { end: 10 });
+  assert.equal(cameraAt(keys, 3).z, 1);
 });

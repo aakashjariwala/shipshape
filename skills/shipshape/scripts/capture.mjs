@@ -542,7 +542,7 @@ async function recordDemo(browser) {
     let box = await loc.boundingBox().catch(() => null);
     // Typing into a wide field: frame where the text appears (its left end), not the whole field.
     if (box && (s.type || s.fill) && box.width > 360) box = { ...box, width: 360 };
-    if (box) events.push({ t: since(), kind: "target", box, click: Boolean(s.click) });
+    if (box) events.push({ t: since(), kind: "target", box, click: Boolean(s.click), ...(s.zoom === false && { zoom: false }) });
   };
   for (const [i, step] of cfg.flow.entries()) {
     const urlBefore = page.url();
@@ -550,7 +550,7 @@ async function recordDemo(browser) {
     await runStep(page, step, rec);
     // A click that opened another page: pull the camera out as it loads, instead of holding on a blank screen.
     const clicked = events.slice(n).findLast((e) => e.kind === "target" && e.click);
-    if (clicked && page.url() !== urlBefore) events.push({ t: clicked.t + 0.45, kind: "break" });
+    if (clicked && page.url() !== urlBefore) events.push({ t: clicked.t + 0.15, kind: "break" });
     if (step.goto || step.click || step.if) await scanPage(page, `demo step ${i + 1}`);
     // Start after the first page has loaded, so the demo doesn't open on a blank screen.
     if (!recording && step.goto) {

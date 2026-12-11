@@ -3,7 +3,7 @@
 // targets, and shows each step's caption. Pure functions of the recorded events, so they're testable.
 //
 // Events (times in seconds from the start of the recording, points in the app's CSS px):
-//   { t, kind: "target", box: {x, y, width, height}, click: bool }  a click, hover, type, fill or select
+//   { t, kind: "target", box: {x, y, width, height}, click: bool, zoom?: false }  a click, hover, type, fill or select
 //   { t, kind: "break" }                                             a goto or scroll: the camera pulls out
 //   { t, kind: "caption", text }                                     the caption from here on ("" hides it)
 
@@ -16,9 +16,14 @@ export const ease = (u) => (u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2)
 const lerp = (a, b, u) => a + (b - a) * u;
 const center = (b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
 
-/** How far to zoom so the target sits comfortably in view. 1 means don't zoom (big targets). */
+/**
+ * How far to zoom so the target sits comfortably in view. 1 means don't zoom. A wide target (a
+ * full-width button on a phone, a long text field) zooms on the click point rather than being skipped;
+ * only tall ones (a whole panel or card) don't zoom.
+ */
 export function zoomFor(box, view, maxZoom) {
-  const z = Math.min((0.42 * view.width) / Math.max(box.width, 1), (0.42 * view.height) / Math.max(box.height, 1), maxZoom);
+  const w = Math.min(Math.max(box.width, 1), 0.28 * view.width);
+  const z = Math.min((0.42 * view.width) / w, (0.42 * view.height) / Math.max(box.height, 1), maxZoom);
   return z < 1.15 ? 1 : z;
 }
 
@@ -27,7 +32,7 @@ export function zoomFor(box, view, maxZoom) {
  * Actions within GAP of each other share one zoom; a goto or scroll ends a group early.
  */
 export function planCamera(events, view, { maxZoom = 1.8, end = Infinity } = {}) {
-  const targets = events.filter((e) => e.kind === "target" && e.box);
+  const targets = events.filter((e) => e.kind === "target" && e.box && e.zoom !== false);
   const breaks = events.filter((e) => e.kind === "break").map((e) => e.t);
   const groups = [];
   for (const e of targets) {
