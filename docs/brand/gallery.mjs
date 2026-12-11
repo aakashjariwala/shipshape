@@ -5,6 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { readmeWindows } from "./readme-windows.mjs";
+import { backdrop } from "../../skills/shipshape/scripts/look.mjs";
 const { chromium } = await import(new URL("../../skills/shipshape/node_modules/playwright/index.mjs", import.meta.url));
 
 const code = process.argv.find((a) => a.startsWith("--code="))?.slice(7) || path.join(os.homedir(), "Code");
@@ -22,7 +23,10 @@ const score = (label, n, good) => `<div style="display:flex;align-items:baseline
   <span style="font-size:24px;font-weight:600;color:${good ? "#e9ecf2" : "#a1a7b8"}">${label}</span>
   <span style="font-size:20px;color:#a1a7b8">repo score <b style="color:${good ? "#5bd6a0" : "#e9ecf2"};font-size:24px">${n}</b></span></div>`;
 
-const html = `<html><body style="margin:0"><div id="stage" style="width:1800px;${social ? "height:900px;overflow:hidden;" : ""}padding:${social ? "48px 64px 0" : "60px 64px 64px"};box-sizing:border-box;font-family:-apple-system,'SF Pro Display',Inter,sans-serif;color:#e9ecf2;background:radial-gradient(1200px 650px at 8% -10%, rgba(124,92,255,.45), transparent 60%),radial-gradient(1100px 700px at 105% 105%, rgba(0,200,180,.28), transparent 60%),#09090b">
+// The same backdrop Shipshape gives an app's hero: a deep shade of its color (Shipshape's green).
+const stageBg = backdrop("#5BC79B").css;
+
+const html = `<html><body style="margin:0"><div id="stage" style="width:1800px;${social ? "height:900px;overflow:hidden;" : ""}padding:${social ? "48px 64px 0" : "60px 64px 64px"};box-sizing:border-box;font-family:-apple-system,'SF Pro Display',Inter,sans-serif;color:#e9ecf2;background:${stageBg}">
   <div style="margin:0 4px ${social ? 30 : 40}px">
     <div style="font-size:60px;font-weight:700;letter-spacing:-.025em">Shipshape</div>
     <div style="font-size:27px;color:#b4bacb;margin-top:6px">One run turns a plain README into one that shows the app. Screenshots use sample data, never real data.</div>

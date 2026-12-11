@@ -8,6 +8,8 @@
 //            remade only if the hero page is in the list
 // --no-demo  skip the demo GIF/MP4
 // --demo-only  just remake the demo GIF/MP4 (screenshots, hero and social card stay as they are)
+// --frame-only  re-frame the last raw screenshots (.shipshape/raw) without starting the app: for a new
+//               look or theme. Skips the demo.
 //
 // Paths in the config are relative to the repo root (the folder that holds .shipshape/).
 
@@ -24,6 +26,7 @@ const flag = (name) => args.find((a) => a === `--${name}` || a.startsWith(`--${n
 const only = flag("only")?.split("=")[1]?.split(",").map((s) => s.trim()).filter(Boolean) ?? null;
 const noDemo = Boolean(flag("no-demo"));
 const demoOnly = Boolean(flag("demo-only"));
+const frameOnly = Boolean(flag("frame-only"));
 const configPath = path.resolve(args.find((a) => !a.startsWith("--")) ?? ".shipshape/capture.json");
 if (!fs.existsSync(configPath)) fail(`No config at ${configPath}`);
 const cfg = JSON.parse(fs.readFileSync(configPath, "utf8"));
@@ -33,7 +36,7 @@ const workDir = path.resolve(repoRoot, ".shipshape");
 const rawDir = path.join(workDir, "raw");
 fs.mkdirSync(outDir, { recursive: true });
 // Start each run with an empty raw/ so pages removed from the config don't get framed again.
-if (!cfg.keepRaw && !only && !demoOnly) fs.rmSync(rawDir, { recursive: true, force: true });
+if (!cfg.keepRaw && !only && !demoOnly && !frameOnly) fs.rmSync(rawDir, { recursive: true, force: true });
 fs.mkdirSync(rawDir, { recursive: true });
 
 const baseUrl = (cfg.baseUrl ?? `http://127.0.0.1:${cfg.start?.port ?? 3000}`).replace(/\/$/, "");
@@ -202,7 +205,7 @@ async function capturePages(browser) {
 
 // The colors the app's own UI uses, for picking its accent: button backgrounds, nav bars, link text.
 const uiColorsFile = path.join(rawDir, "ui-colors.json");
-const uiColors = fs.existsSync(uiColorsFile) && only ? JSON.parse(fs.readFileSync(uiColorsFile, "utf8")) : [];
+const uiColors = fs.existsSync(uiColorsFile) && (only || frameOnly) ? JSON.parse(fs.readFileSync(uiColorsFile, "utf8")) : [];
 async function readUiColors(page) {
   return page.evaluate(() => {
     const out = [];
@@ -273,8 +276,8 @@ async function frameImages(browser) {
     const d = path.join(rawDir, `${p.name}-desktop.png`);
     const m = path.join(rawDir, `${p.name}-mobile.png`);
     if (fs.existsSync(d)) frame = chrome((await brightness(page, d)) > 0.55 ? "light" : "dark");
-    if (fs.existsSync(d)) await renderTo(page, browserFrameHtml(d, p.path, p.displayUrl), path.join(outDir, `${p.name}.png`));
-    if (fs.existsSync(m)) await renderTo(page, phoneFrameHtml(m), path.join(outDir, `${p.name}-mobile.png`));
+    if (fs.existsSync(d)) await renderTo(page, browserFrameHtml(d, p.path, p.displayUrl), path.join(outDir, `${p.name}.png`), { omitBackground: plainInline });
+    if (fs.existsSync(m)) await renderTo(page, phoneFrameHtml(m), path.join(outDir, `${p.name}-mobile.png`), { omitBackground: plainInline });
   }
 
   // hero: false skips the hero and social card (e.g. a second config for the same repo).
@@ -343,7 +346,24 @@ async function renderTo(page, html, file, opts = {}) {
       screen.style.background = `rgb(${r},${g},${b})`;
     }
   });
-  await page.locator("#stage").screenshot({ path: file, ...opts });
+  const buf = await page.locator("#stage").screenshot({ path: file, ...opts });
+  // Transparent shots must stay transparent outside the rounded frame: an opaque corner shows as a
+  // white (or colored) notch on GitHub's other theme. Read the four corners back and stop if any is solid.
+  if (opts.omitBackground) {
+    const alphas = await page.evaluate(async (src) => {
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      const c = document.createElement("canvas");
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      const ctx = c.getContext("2d");
+      ctx.drawImage(img, 0, 0);
+      const w = c.width - 1, h = c.height - 1;
+      return [[0, 0], [w, 0], [0, h], [w, h]].map(([x, y]) => ctx.getImageData(x, y, 1, 1).data[3]);
+    }, `data:image/png;base64,${buf.toString("base64")}`);
+    if (alphas.some((a) => a !== 0)) fail(`${rel(file)}: the corners should be transparent but have alpha ${alphas.join(", ")}.`);
+  }
   result.files.push(rel(file));
 }
 
@@ -613,14 +633,15 @@ function fail(msg) {
 async function main() {
   let server;
   try {
-    server = await startServer(cfg.start);
+    if (frameOnly && !fs.readdirSync(rawDir).some((f) => f.endsWith(".png"))) fail("--frame-only, but .shipshape/raw has no screenshots yet. Run a normal capture first.");
+    if (!frameOnly) server = await startServer(cfg.start);
     const browser = await chromium.launch();
     try {
       if (!demoOnly) {
-        await capturePages(browser);
+        if (!frameOnly) await capturePages(browser);
         await frameImages(browser);
       }
-      if (cfg.flow?.length && !noDemo) await recordDemo(browser);
+      if (cfg.flow?.length && !noDemo && !frameOnly) await recordDemo(browser);
       else if (demoOnly) result.warnings.push("--demo-only, but the config has no flow.");
     } finally {
       await browser.close();
