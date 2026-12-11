@@ -3,8 +3,11 @@
 // Supports: select (count/head), insert, upsert, update, delete, eq, gt, gte, lte, in, is, not(col,'is',null),
 // ilike, or('a.eq.x,b.gte.y,c.is.null'), order (ascending, nullsFirst), limit, range, single, maybeSingle,
 // .select() after a write, rpc (returns []), auth.getUser / getSession / signOut. .single() errors unless exactly
-// one row matches, like Supabase. Not supported: embedded selects of related rows (`author:user_id (*)`) and storage;
-// for those, add the joined fields to the rows in data.ts, or a small stub.
+// one row matches, like Supabase.
+// JSON paths: `col->key` / `col->>key` in a select (`alias:col->key` too), filters and order read one level into a
+// jsonb column. Embedded selects: `alias:table(cols)` or `table!fk_col(cols)` join a related table: many-to-one when
+// the row has `<alias>_id` (or the `!fk_col`), else one-to-many on `<this table, singular>_id`. If a row in data.ts
+// already has the field, it's kept. Storage isn't covered: see SKILL.md (Adding a sample mode, storage).
 // If the app calls something else, the query throws with the name, so you see it in the server log.
 import { SAMPLE_USER, sampleTables, type Row, type Tables } from './data';
 
@@ -18,6 +21,14 @@ export const isSampleMode = () => !process.env.NEXT_PUBLIC_SUPABASE_URL && proce
 const UPSERT_KEY: Record<string, string> = {};
 
 type Filter = (r: Row) => boolean;
+
+/** `col`, or `col->key` / `col->>key`: one level into a jsonb column. */
+const get = (r: Row, col: string): unknown => {
+  const [c, k] = col.split(/->>?/);
+  const v = r[c];
+  return k === undefined ? v : v && typeof v === 'object' ? (v as Row)[k] : undefined;
+};
+const singular = (t: string) => t.replace(/ies$/, 'y').replace(/s$/, '');
 type Result = { data: unknown; error: { code: string; message: string } | null; count?: number | null };
 // What Supabase returns from .single() when the number of rows isn't exactly one. Apps check it to mean "not found".
 const notOne = (n: number) => ({ code: 'PGRST116', message: `JSON object requested, multiple (or no) rows returned (${n} rows)` });
@@ -33,15 +44,29 @@ const like = (pattern: string) => new RegExp(`^${pattern.replace(/[.*+?^${}()|[\
 function orPart(col: string, o: string, raw: string): Filter {
   const val = raw === 'true' ? true : raw === 'false' ? false : raw === 'null' ? null : raw;
   switch (o) {
-    case 'eq': return (r) => r[col] === val || String(r[col]) === raw;
-    case 'neq': return (r) => r[col] !== val && String(r[col]) !== raw;
-    case 'is': return (r) => (val === null ? r[col] == null : r[col] === val);
-    case 'gt': return (r) => r[col] != null && cmp(r[col], val) > 0;
-    case 'gte': return (r) => r[col] != null && cmp(r[col], val) >= 0;
-    case 'lt': return (r) => r[col] != null && cmp(r[col], val) < 0;
-    case 'lte': return (r) => r[col] != null && cmp(r[col], val) <= 0;
+    case 'eq': return (r) => get(r, col) === val || String(get(r, col)) === raw;
+    case 'neq': return (r) => get(r, col) !== val && String(get(r, col)) !== raw;
+    case 'is': return (r) => (val === null ? get(r, col) == null : get(r, col) === val);
+    case 'gt': return (r) => get(r, col) != null && cmp(get(r, col), val) > 0;
+    case 'gte': return (r) => get(r, col) != null && cmp(get(r, col), val) >= 0;
+    case 'lt': return (r) => get(r, col) != null && cmp(get(r, col), val) < 0;
+    case 'lte': return (r) => get(r, col) != null && cmp(get(r, col), val) <= 0;
     default: throw new Error(`Sample client: unsupported filter ${col}.${o}`);
   }
+}
+
+/** Splits a select list on top-level commas: `a, b:t(c, d), e` → ['a', 'b:t(c, d)', 'e']. */
+function splitTop(cols: string): string[] {
+  const out: string[] = [];
+  let depth = 0, cur = '';
+  for (const ch of cols) {
+    if (ch === ',' && depth === 0) { if (cur.trim()) out.push(cur.trim()); cur = ''; continue; }
+    if (ch === '(') depth++;
+    if (ch === ')') depth--;
+    cur += ch;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
 }
 
 class Query implements PromiseLike<Result> {
@@ -55,13 +80,23 @@ class Query implements PromiseLike<Result> {
   private returning = false;
   private kind: 'select' | 'update' | 'delete' | 'insert' | 'upsert' = 'select';
   private values: Row | Row[] = {};
+  private paths: [string, string][] = []; // [alias, 'col->key'] from the select list
+  private embeds: { alias: string; table: string; fk?: string; cols: string }[] = [];
 
   private table: string;
   constructor(table: string) {
     this.table = table;
   }
 
-  select(_cols?: string, opts?: { count?: string; head?: boolean }) {
+  select(cols?: string, opts?: { count?: string; head?: boolean }) {
+    for (const part of splitTop(cols ?? '')) {
+      const embed = part.match(/^(?:(\w+):)?(\w+)(?:!(\w+))?\s*\(([\s\S]*)\)$/);
+      if (embed) this.embeds.push({ alias: embed[1] ?? embed[2], table: embed[2], fk: embed[3], cols: embed[4] });
+      else {
+        const path = part.match(/^(?:(\w+):)?(\w+->>?\w+)$/);
+        if (path) this.paths.push([path[1] ?? path[2].split(/->>?/)[1], path[2]]);
+      }
+    }
     if (this.kind === 'select') this.head = !!opts?.head;
     else this.returning = true;
     return this;
@@ -71,20 +106,20 @@ class Query implements PromiseLike<Result> {
   insert(values: Row | Row[]) { this.kind = 'insert'; this.values = values; return this; }
   upsert(values: Row | Row[]) { this.kind = 'upsert'; this.values = values; return this; }
 
-  eq(col: string, val: unknown) { this.filters.push((r) => r[col] === val); return this; }
-  neq(col: string, val: unknown) { this.filters.push((r) => r[col] !== val); return this; }
-  gt(col: string, val: unknown) { this.filters.push((r) => r[col] != null && cmp(r[col], val) > 0); return this; }
-  gte(col: string, val: unknown) { this.filters.push((r) => r[col] != null && cmp(r[col], val) >= 0); return this; }
-  lt(col: string, val: unknown) { this.filters.push((r) => r[col] != null && cmp(r[col], val) < 0); return this; }
-  lte(col: string, val: unknown) { this.filters.push((r) => r[col] != null && cmp(r[col], val) <= 0); return this; }
-  in(col: string, vals: unknown[]) { this.filters.push((r) => vals.includes(r[col])); return this; }
-  is(col: string, val: null | boolean) { this.filters.push((r) => (val === null ? r[col] == null : r[col] === val)); return this; }
+  eq(col: string, val: unknown) { this.filters.push((r) => get(r, col) === val); return this; }
+  neq(col: string, val: unknown) { this.filters.push((r) => get(r, col) !== val); return this; }
+  gt(col: string, val: unknown) { this.filters.push((r) => get(r, col) != null && cmp(get(r, col), val) > 0); return this; }
+  gte(col: string, val: unknown) { this.filters.push((r) => get(r, col) != null && cmp(get(r, col), val) >= 0); return this; }
+  lt(col: string, val: unknown) { this.filters.push((r) => get(r, col) != null && cmp(get(r, col), val) < 0); return this; }
+  lte(col: string, val: unknown) { this.filters.push((r) => get(r, col) != null && cmp(get(r, col), val) <= 0); return this; }
+  in(col: string, vals: unknown[]) { this.filters.push((r) => vals.includes(get(r, col))); return this; }
+  is(col: string, val: null | boolean) { this.filters.push((r) => (val === null ? get(r, col) == null : get(r, col) === val)); return this; }
   not(col: string, o: string, val: unknown) {
     if (o !== 'is' || val !== null) throw new Error(`Sample client: unsupported not(${col}, ${o})`);
-    this.filters.push((r) => r[col] != null);
+    this.filters.push((r) => get(r, col) != null);
     return this;
   }
-  ilike(col: string, pattern: string) { const re = like(pattern); this.filters.push((r) => re.test(String(r[col] ?? ''))); return this; }
+  ilike(col: string, pattern: string) { const re = like(pattern); this.filters.push((r) => re.test(String(get(r, col) ?? ''))); return this; }
   or(expr: string) {
     const parts = expr.split(',').map((p) => {
       const [col, o, ...rest] = p.split('.');
@@ -133,15 +168,37 @@ class Query implements PromiseLike<Result> {
     let out = rows.filter(match);
     for (const s of [...this.sorts].reverse())
       out = [...out].sort((a, b) => {
-        const x = a[s.col], y = b[s.col];
+        const x = get(a, s.col), y = get(b, s.col);
         if (x == null || y == null) return x == null && y == null ? 0 : (x == null) === s.nullsFirst ? -1 : 1;
         return s.asc ? cmp(x, y) : cmp(y, x);
       });
     const count = out.length;
-    out = out.slice(this.from, this.from + this.max).map((r) => ({ ...r }));
+    out = out.slice(this.from, this.from + this.max).map((r) => {
+      const copy: Row = { ...r };
+      for (const [alias, p] of this.paths) copy[alias] = get(r, p) ?? null;
+      for (const e of this.embeds) if (!(e.alias in r)) copy[e.alias] = this.embed(tables, r, e);
+      return copy;
+    });
     if (this.head) return { data: null, error: null, count };
     if (this.strict && out.length !== 1) return { data: null, error: notOne(out.length), count };
     return { data: this.one ? (out[0] ?? null) : out, error: null, count };
+  }
+
+  private embed(tables: Tables, r: Row, e: { alias: string; table: string; fk?: string; cols: string }) {
+    const target = (tables[e.table] ?? []) as Row[];
+    const fk = e.fk ?? (`${e.alias}_id` in r ? `${e.alias}_id` : `${singular(e.table)}_id` in r ? `${singular(e.table)}_id` : null);
+    const pick = (x: Row) => {
+      if (e.cols.trim() === '*') return { ...x };
+      const o: Row = {};
+      for (const c of splitTop(e.cols)) o[c] = x[c] ?? null;
+      return o;
+    };
+    if (fk) {
+      const hit = target.find((x) => x.id === r[fk]);
+      return hit ? pick(hit) : null;
+    }
+    const back = `${singular(this.table)}_id`;
+    return target.filter((x) => x[back] === r.id).map(pick);
   }
 
   then<A = Result, B = never>(ok?: ((v: Result) => A | PromiseLike<A>) | null, fail?: ((e: unknown) => B | PromiseLike<B>) | null): PromiseLike<A | B> {

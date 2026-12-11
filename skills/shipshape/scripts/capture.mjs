@@ -262,7 +262,8 @@ async function frameImages(browser) {
   const pages = allPages;
 
   // The app's accent: from the config, else from the hero's desktop screenshot.
-  const heroRaw = path.join(rawDir, `${cfg.hero || pages[0].name}-desktop.png`);
+  const hero = heroPlan(pages);
+  const heroRaw = hero?.desktop ?? hero?.phones?.[0] ?? path.join(rawDir, `${pages[0].name}-desktop.png`);
   let accent = theme.accent ?? null;
   if (uiColors.length) fs.writeFileSync(uiColorsFile, JSON.stringify(uiColors));
   if (!accent) accent = accentFromColors(uiColors);
@@ -281,23 +282,48 @@ async function frameImages(browser) {
   }
 
   // hero: false skips the hero and social card (e.g. a second config for the same repo).
-  if (cfg.hero === false) return ctx.close();
-  const heroName = cfg.hero ?? pages[0].name;
-  if (only && !only.includes(heroName)) return ctx.close();
-  const heroPage = pages.find((p) => p.name === heroName);
-  const hd = path.join(rawDir, `${heroName}-desktop.png`);
-  const hm = path.join(rawDir, `${heroName}-mobile.png`);
-  if (fs.existsSync(hd)) {
-    frame = chrome((await brightness(page, hd)) > 0.55 ? "light" : "dark");
-    await renderTo(page, heroHtml(hd, fs.existsSync(hm) ? hm : null, heroPage?.displayUrl), path.join(outDir, "hero.png"));
-    if (cfg.social !== false) {
-      const social = await browser.newContext({ deviceScaleFactor: 1, viewport: { width: 1280, height: 640 } });
-      const sp = await social.newPage();
-      await renderTo(sp, socialHtml(hd), path.join(outDir, "social-preview.jpg"), { type: "jpeg", quality: 88 });
-      await social.close();
-    }
+  if (!hero) return ctx.close();
+  if (only && !hero.names.some((n) => only.includes(n))) return ctx.close();
+  const socialFile = path.join(outDir, "social-preview.jpg");
+  const social = cfg.social !== false && (await browser.newContext({ deviceScaleFactor: 1, viewport: { width: 1280, height: 640 } }));
+  const sp = social && (await social.newPage());
+  if (hero.phones) {
+    // Phone-first apps: a row of framed phones instead of a browser window with empty sides.
+    await renderTo(page, phoneRowHtml(hero.phones), path.join(outDir, "hero.png"));
+    if (sp) await renderTo(sp, socialHtml({ phones: hero.phones.slice(0, 2) }), socialFile, { type: "jpeg", quality: 88 });
+  } else {
+    frame = chrome((await brightness(page, hero.desktop)) > 0.55 ? "light" : "dark");
+    await renderTo(page, heroHtml(hero.desktop, hero.mobile, hero.displayUrl), path.join(outDir, "hero.png"));
+    if (sp) await renderTo(sp, socialHtml({ desktop: hero.desktop }), socialFile, { type: "jpeg", quality: 88 });
   }
+  if (social) await social.close();
   await ctx.close();
+}
+
+/**
+ * What the hero and social card show. `hero` in the config: a page name (default: the first page),
+ * false for none, or { "phones": ["page", …] } for a row of 1–3 phone shots. A hero page with no desktop
+ * shot (a phone-only app, `desktop: false`) gets the phone row on its own, from the first pages with one.
+ */
+function heroPlan(pages) {
+  if (cfg.hero === false) return null;
+  const raw = (name, kind) => {
+    const f = path.join(rawDir, `${name}-${kind}.png`);
+    return fs.existsSync(f) ? f : null;
+  };
+  const phoneRow = (names) => {
+    const phones = names.map((n) => raw(n, "mobile")).filter(Boolean).slice(0, 3);
+    return phones.length ? { names, phones } : null;
+  };
+  if (cfg.hero && typeof cfg.hero === "object") {
+    if (!Array.isArray(cfg.hero.phones) || !cfg.hero.phones.length) fail(`"hero" must be a page name, false, or { "phones": ["page", …] }.`);
+    return phoneRow(cfg.hero.phones);
+  }
+  const name = cfg.hero ?? pages[0].name;
+  const desktop = pages.find((p) => p.name === name)?.desktop !== false && raw(name, "desktop");
+  if (desktop) return { names: [name], desktop, mobile: raw(name, "mobile"), displayUrl: pages.find((p) => p.name === name)?.displayUrl };
+  const withPhones = [name, ...pages.map((p) => p.name).filter((n) => n !== name)].filter((n) => raw(n, "mobile"));
+  return phoneRow(withPhones.slice(0, 3));
 }
 
 // Mean brightness (0–1) of the top quarter of a screenshot, where the app's chrome and page background are.
@@ -431,7 +457,18 @@ function heroHtml(desktop, mobile, displayUrl = theme.displayUrl) {
       <img src="${dataUri(desktop)}" style="width:1100px"></div>${phone}</div>`;
 }
 
-function socialHtml(desktop) {
+// A row of framed phones: the middle one (or the first, for two) a little bigger and higher.
+function phoneRowHtml(files) {
+  const mid = files.length === 3 ? 1 : 0;
+  const phones = files.map((f, i) => {
+    const w = i === mid ? 330 : 290;
+    return `<div class="phone" style="width:${w + 24}px;${i === mid ? "" : "margin-top:70px"}"><div class="island"></div>${phoneScreen(f, w)}</div>`;
+  });
+  return `<style>${baseCss()}</style><div id="stage" style="padding:64px 120px 72px">
+    <div style="display:flex;gap:64px;align-items:flex-start">${phones.join("")}</div></div>`;
+}
+
+function socialHtml({ desktop, phones }) {
   const s = cfg.social ?? {};
   return `<style>${baseCss()}
     #stage{width:1280px;height:640px;padding:0;position:relative;overflow:hidden}
@@ -444,8 +481,11 @@ function socialHtml(desktop) {
   </style><div id="stage">
     <div class="txt"><h1>${esc(s.title ?? cfg.name ?? "")}</h1><p>${esc(s.tagline ?? "")}</p>
       <div class="tags">${(s.tags ?? []).map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</div></div>
-    <div class="win shot"><div class="bar"><span class="dot" style="background:#ff5f57"></span><span class="dot" style="background:#febc2e"></span>
-      <span class="dot" style="background:#28c840"></span></div><img src="${dataUri(desktop)}" style="width:900px"></div>
+    ${phones
+      ? phones.map((f, i) => `<div class="phone" style="width:${280 + 24}px;position:absolute;left:${640 + i * 330}px;top:${70 + i * 44}px">
+          <div class="island"></div>${phoneScreen(f, 280)}</div>`).join("")
+      : `<div class="win shot"><div class="bar"><span class="dot" style="background:#ff5f57"></span><span class="dot" style="background:#febc2e"></span>
+      <span class="dot" style="background:#28c840"></span></div><img src="${dataUri(desktop)}" style="width:900px"></div>`}
   </div>`;
 }
 
@@ -518,7 +558,8 @@ async function recordDemo(browser) {
   lines.push(`file '${path.basename(frames.at(-1).file)}'`);
   fs.writeFileSync(list, lines.join("\n") + "\n");
 
-  const width = cfg.gifWidth ?? GIF_WIDTH;
+  // A phone-sized demo sits in a README at about 300 px wide, so 960 px only adds megabytes.
+  const width = cfg.gifWidth ?? (size.width < 600 ? PHONE_GIF_WIDTH : GIF_WIDTH);
   const fps = cfg.gifFps ?? GIF_FPS;
   const gif = path.join(outDir, "demo.gif");
   const mp4 = path.join(workDir, "demo.mp4");
@@ -531,11 +572,12 @@ async function recordDemo(browser) {
   result.demoFrames = frames.length;
   const mb = fs.statSync(gif).size / 1e6;
   result.gifMB = Number(mb.toFixed(1));
-  if (mb > GIF_MAX_MB) result.warnings.push(`demo.gif is ${mb.toFixed(1)} MB even at ${result.gifFps} fps. Long scrolls over text-heavy pages are the usual cause (every pixel changes each frame): scroll less or faster, or cut that step. For drifting backgrounds, set reducedMotion.`);
+  if (mb > GIF_MAX_MB) result.warnings.push(`demo.gif is ${mb.toFixed(1)} MB even at ${result.gifFps} fps. Long scrolls over text-heavy pages and videos playing in the page are the usual causes (every pixel changes each frame): scroll less or faster, cut that step, or pause the videos with a click step. For drifting backgrounds, set reducedMotion.`);
 }
 
 // GIF defaults: wide enough to stay sharp in a README column, smooth enough that scrolling doesn't stutter.
 const GIF_WIDTH = 960;
+const PHONE_GIF_WIDTH = 400;
 const GIF_FPS = 20;
 const GIF_MAX_MB = 8;
 

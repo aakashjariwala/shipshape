@@ -23,11 +23,16 @@ Rules for this file:
 - When the hero page has `mobile: false`, `hero.png` is the same image as `<page>.png`. Use the hero and delete the duplicate.
 - A click on a nav link can hit a hidden duplicate first (the mobile menu's copy), then time out on "not visible". Add `:visible` to the selector (`a[href='/x/']:visible`).
 - A fresh venv for an older Python app can pull newer transitive deps than its era (e.g. an image library that dropped an encoder), and every page 500s. Pin the older versions in the throwaway venv, clear any half-built cache rows, and put the workaround in the README's run section.
-- An app with only phone screenshots gets a hero that's one phone. A row of three phone frames, built by a small script in `.shipshape/`, makes a better hero and social card.
 - To check a demo, pull frames from the MP4 by time (`ffmpeg -ss`), not every Nth frame: frames pile up during loading spinners, so a sample by count shows mostly those.
 - Dev servers can rewrite generated files that are tracked (type declarations, route trees). Check `git status` before committing and revert what the server wrote.
 
 ## Promoted (kept short, for history)
+
+- 2026-12-11 (a phone-first Next.js app with file storage, run next to a one-prompt baseline):
+  - The phone-only hero needed a hand-made script a second time. `capture.mjs` now makes a row of phones for the hero and social card when the hero page has no desktop shot, or with `hero: { phones: [...] }`.
+  - A phone demo at 520 px came out 7.4 MB. Phone-sized demos now default to a 400 px GIF, and the size warning names videos playing in the page.
+  - The sample client couldn't read jsonb paths or embedded selects. The template now handles both; `SKILL.md` covers storage stubs and made-up media.
+  - A tangled diagram had to be wrapped in HTML to look at. `diagram.mjs` now writes `.shipshape/<name>-preview.png`.
 
 - 2026-12-09 (runs as a new user on a Python CLI, an npm library, a Django/Wagtail site, an Expo app and an MV2 Chrome extension):
   - A Django debug page was saved as the home screenshot twice, and its environment dump put a personal email in the image. `capture.mjs` now warns on HTTP 4xx/5xx, never saves a Django, Werkzeug, Rails or Laravel debug page, and names the page when `waitFor` times out.

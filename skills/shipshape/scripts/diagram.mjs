@@ -9,7 +9,9 @@
 // --out     where the SVGs go, relative to the current folder (default docs/readme)
 // --name    file name stem (default: the .mmd file's name)
 //
-// Writes <name>-light.svg and <name>-dark.svg and prints the <picture> markup for the README.
+// Writes <name>-light.svg and <name>-dark.svg and prints the <picture> markup for the README. Also writes
+// .shipshape/<name>-preview.png (both themes side by side, not for committing) so the layout can be checked
+// by looking at one image: a tangled layout usually needs fewer crossing arrows or a subgraph.
 
 import { chromium } from "playwright";
 import { createRequire } from "node:module";
@@ -40,6 +42,7 @@ try {
 fs.mkdirSync(outDir, { recursive: true });
 const browser = await chromium.launch();
 const out = {};
+const svgs = {};
 try {
   const page = await browser.newPage();
   await page.setContent("<!DOCTYPE html><html><body></body></html>");
@@ -75,10 +78,20 @@ try {
       return new XMLSerializer().serializeToString(root);
     }, { code, t, mode });
     if (!svg.includes("<svg")) throw new Error("Mermaid returned no SVG");
+    svgs[mode] = { svg, page: t.page };
     const file = path.join(outDir, `${name}-${mode}.svg`);
     fs.writeFileSync(file, svg);
     out[mode] = path.relative(process.cwd(), file);
   }
+  // The preview: both themes on their page colors, side by side, each in an <img> as GitHub shows it.
+  const preview = await browser.newPage({ deviceScaleFactor: 2 });
+  await preview.setContent(`<body style="margin:0"><div id="p" style="display:inline-flex">${["light", "dark"]
+    .map((m) => `<div style="background:${svgs[m].page};padding:24px"><img style="display:block" src="data:image/svg+xml;base64,${Buffer.from(svgs[m].svg).toString("base64")}"></div>`)
+    .join("")}</div></body>`, { waitUntil: "load" });
+  const previewFile = path.resolve(".shipshape", `${name}-preview.png`);
+  fs.mkdirSync(path.dirname(previewFile), { recursive: true });
+  await preview.locator("#p").screenshot({ path: previewFile });
+  out.preview = path.relative(process.cwd(), previewFile);
 } catch (e) {
   await browser.close();
   fail(`Mermaid couldn't draw ${src}: ${String(e.message ?? e).split("\n")[0]}`);
@@ -89,7 +102,7 @@ const picture = `<picture>
   <source media="(prefers-color-scheme: dark)" srcset="${out.dark}">
   <img src="${out.light}" alt="DESCRIBE THE DIAGRAM">
 </picture>`;
-console.log(JSON.stringify({ accent, files: [out.light, out.dark], picture }, null, 2));
+console.log(JSON.stringify({ accent, files: [out.light, out.dark], preview: out.preview, picture }, null, 2));
 
 function fail(msg) {
   console.error(msg);
