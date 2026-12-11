@@ -4,8 +4,12 @@
 
 ### Added
 - `capture.mjs --frame-only` re-frames the last raw screenshots without starting the app, for a new look or theme.
+- **A row of phones for phone-first apps.** When the hero page has no desktop shot, the hero and social card show up to three framed phones instead of a browser window with empty sides. `"hero": { "phones": [...] }` picks the pages.
+- **Diagram previews.** `diagram.mjs` also writes `.shipshape/<name>-preview.png`, both themes side by side as GitHub shows them, so a tangled layout is caught by looking at one image.
+- **Sample client: jsonb paths and related rows.** `col->key` works in selects, filters and order, and embedded selects (`asset:assets(title)`, `table!fk(cols)`) join the related rows. `SKILL.md` now covers stubbing file storage and making made-up posters and clips.
 
 ### Fixed
+- Phone-sized demos default to a 400 px GIF (was 960): a 520 px phone demo came out 7.4 MB. The size warning also names videos playing in the page.
 - Plain inline screenshots are saved with real transparency. They came out with white corners around the window and phone frames, which showed on GitHub in dark mode.
 
 ### Changed
