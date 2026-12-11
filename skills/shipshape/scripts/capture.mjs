@@ -548,9 +548,17 @@ async function recordDemo(browser) {
     const urlBefore = page.url();
     const n = events.length;
     await runStep(page, step, rec);
-    // A click that opened another page: pull the camera out as it loads, instead of holding on a blank screen.
-    const clicked = events.slice(n).findLast((e) => e.kind === "target" && e.click);
-    if (clicked && page.url() !== urlBefore) events.push({ t: clicked.t + 0.15, kind: "break" });
+    const added = events.slice(n);
+    // A click that opens another page (a tab bar, a nav link) isn't zoomed: zooming in on a tab just to
+    // land on a loading screen is what made demos feel jumpy. The camera stays out for the new page.
+    const clicked = added.findLast((e) => e.kind === "target" && e.click);
+    if (clicked && page.url() !== urlBefore) {
+      clicked.zoom = false;
+      events.push({ t: clicked.t + 0.15, kind: "break" });
+    }
+    // Typing takes a while: the camera holds until it's done, not just until it starts.
+    const done = Math.max(0, since() - (step.after ?? 0) / 1000);
+    for (const e of added) if (e.kind === "target" && !e.click) e.end = Math.max(e.t, done);
     if (step.goto || step.click || step.if) await scanPage(page, `demo step ${i + 1}`);
     // Start after the first page has loaded, so the demo doesn't open on a blank screen.
     if (!recording && step.goto) {
@@ -659,7 +667,7 @@ async function composeDemo(browser, { frames, events, urls, t0, endAt, size, sca
   const toStage = (p) => ({ x: pad + k * p.x, y: pad + bar + k * p.y });
   const duration = endAt - t0;
   const zoom = cfg.zoom !== false;
-  const keys = zoom ? planCamera(events, size, { maxZoom: cfg.maxZoom ?? (phone ? 1.5 : 1.8), end: duration }) : [{ t: 0, z: 1, x: 0, y: 0 }];
+  const keys = zoom ? planCamera(events, size, { maxZoom: cfg.maxZoom ?? (phone ? 1.3 : 1.4), end: duration }) : [{ t: 0, z: 1, x: 0, y: 0 }];
 
   const ctx = await browser.newContext({ viewport: stage, deviceScaleFactor: scale });
   const page = await ctx.newPage();

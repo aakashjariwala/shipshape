@@ -3,16 +3,17 @@
 // targets, and shows each step's caption. Pure functions of the recorded events, so they're testable.
 //
 // Events (times in seconds from the start of the recording, points in the app's CSS px):
-//   { t, kind: "target", box: {x, y, width, height}, click: bool, zoom?: false }  a click, hover, type, fill or select
+//   { t, end?, kind: "target", box: {x, y, width, height}, click: bool, zoom?: false }  a click, hover, type, fill or select
 //   { t, kind: "break" }                                             a goto or scroll: the camera pulls out
 //   { t, kind: "caption", text }                                     the caption from here on ("" hides it)
 
-const LEAD = 0.55; // seconds the zoom-in starts before the first action of a group
-const HOLD = 1.1; // seconds the camera stays in after the last action of a group
-const OUT = 0.6; // seconds the zoom-out takes
-const GAP = 2.6; // actions closer than this share one zoom (the camera pans between them)
+const MOVE = 0.9; // seconds each zoom in, zoom out or pan takes
+const HOLD = 0.5; // seconds the camera stays in after the last action of a group ends
+const GAP = 1.8; // actions closer than this share one zoom (the camera pans between them)
+const MIN_IN = 0.5; // a zoom that can't take at least this long is skipped rather than rushed
 
-export const ease = (u) => (u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2);
+// Sine ease: gentle start and stop, and half the top speed of a cubic, so moves never feel like a jump.
+export const ease = (u) => -(Math.cos(Math.PI * u) - 1) / 2;
 const lerp = (a, b, u) => a + (b - a) * u;
 const center = (b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
 
@@ -29,38 +30,45 @@ export function zoomFor(box, view, maxZoom) {
 
 /**
  * Camera keyframes [{t, z, x, y}]: z is the zoom, (x, y) the app point the camera centers on (CSS px).
- * Actions within GAP of each other share one zoom; a goto or scroll ends a group early.
+ * The zoom-in lands as the first action happens; actions within GAP share one zoom level and the camera
+ * pans between them; it eases out HOLD after the last one ends (a target's `end`, e.g. when typing
+ * finishes), or before a goto or scroll. A zoom with no room to move calmly is skipped.
  */
-export function planCamera(events, view, { maxZoom = 1.8, end = Infinity } = {}) {
+export function planCamera(events, view, { maxZoom = 1.4, end = Infinity } = {}) {
   const targets = events.filter((e) => e.kind === "target" && e.box && e.zoom !== false);
   const breaks = events.filter((e) => e.kind === "break").map((e) => e.t);
+  const doneAt = (e) => e.end ?? e.t;
   const groups = [];
   for (const e of targets) {
-    const z = zoomFor(e.box, view, maxZoom);
-    if (z === 1) continue;
+    if (zoomFor(e.box, view, maxZoom) === 1) continue;
     const g = groups.at(-1);
-    const broken = g && breaks.some((b) => b > g.at(-1).t && b < e.t);
-    if (g && !broken && e.t - g.at(-1).t < GAP) g.push({ ...e, z });
-    else groups.push([{ ...e, z }]);
+    const broken = g && breaks.some((b) => b > doneAt(g.at(-1)) && b < e.t);
+    if (g && !broken && e.t - doneAt(g.at(-1)) < GAP) g.push(e);
+    else groups.push([e]);
   }
-  const mid = { x: view.width / 2, y: view.height / 2 };
-  const keys = [{ t: 0, z: 1, ...mid }];
+  const keys = [{ t: 0, z: 1, x: view.width / 2, y: view.height / 2 }];
   let prevEnd = 0;
-  for (const [gi, g] of groups.entries()) {
+  for (const g of groups) {
+    const z = Math.min(...g.map((e) => zoomFor(e.box, view, maxZoom)));
+    const lastDone = Math.max(...g.map(doneAt));
+    const prevBreak = breaks.filter((b) => b <= g[0].t).at(-1) ?? 0;
+    const nextBreak = breaks.find((b) => b > lastDone) ?? Infinity;
+    const inStart = Math.max(g[0].t - MOVE, prevEnd, prevBreak);
+    const outStart = Math.min(lastDone + HOLD, nextBreak - MOVE, end - MOVE);
+    if (g[0].t - inStart < MIN_IN || outStart < g[0].t) continue;
     const first = center(g[0].box);
-    const inStart = Math.max(g[0].t - LEAD, prevEnd);
-    keys.push({ t: inStart, z: 1, ...first }, { t: Math.max(g[0].t - 0.05, inStart + 0.3), z: g[0].z, ...first });
-    for (let i = 1; i < g.length; i++) {
-      const p = center(g[i].box);
-      const from = keys.at(-1);
-      keys.push({ ...from, t: Math.max(from.t, g[i].t - 0.6) }, { t: Math.max(from.t + 0.25, g[i].t - 0.05), z: g[i].z, ...p });
+    const shot = [{ t: inStart, z: 1, ...first }, { t: g[0].t, z, ...first }];
+    for (const e of g.slice(1)) {
+      const from = shot.at(-1);
+      const arrive = Math.min(e.t, outStart);
+      if (arrive - from.t < 0.4) continue; // too close to glide to: stay put
+      shot.push({ ...from, t: Math.max(from.t, arrive - MOVE) }, { t: arrive, z, ...center(e.box) });
     }
-    const last = keys.at(-1);
-    const nextBreak = breaks.find((b) => b > g.at(-1).t) ?? Infinity;
-    const nextGroup = groups[gi + 1] ? groups[gi + 1][0].t - LEAD : Infinity;
-    const outStart = Math.max(last.t, Math.min(g.at(-1).t + HOLD, nextBreak - OUT, nextGroup - OUT, end - OUT));
-    keys.push({ ...last, t: outStart }, { t: outStart + OUT, z: 1, x: last.x, y: last.y });
-    prevEnd = outStart + OUT;
+    const last = shot.at(-1);
+    const out = Math.max(last.t, outStart);
+    shot.push({ ...last, t: out }, { t: out + MOVE, z: 1, x: last.x, y: last.y });
+    keys.push(...shot);
+    prevEnd = out + MOVE;
   }
   return keys;
 }

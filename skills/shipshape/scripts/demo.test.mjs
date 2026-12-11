@@ -9,7 +9,7 @@ test("zooms in on a small target and back out", () => {
   const keys = planCamera([{ t: 3, kind: "target", box: btn(100, 100), click: true }], view, { end: 10 });
   assert.equal(cameraAt(keys, 0).z, 1);
   const at = cameraAt(keys, 3);
-  assert.ok(at.z > 1.5, `zoomed at the click (${at.z})`);
+  assert.equal(at.z, 1.4, "zoomed in by the time of the click");
   assert.equal(at.x, 160);
   assert.equal(cameraAt(keys, 9.5).z, 1);
 });
@@ -29,7 +29,7 @@ test("close actions share one zoom and pan; a scroll in between pulls out", () =
   ];
   const keys = planCamera(two, view, { end: 10 });
   const mid = cameraAt(keys, 2.8);
-  assert.ok(mid.z > 1.5, "stays zoomed between the clicks");
+  assert.equal(mid.z, 1.4, "stays zoomed between the clicks");
   assert.equal(cameraAt(keys, 3.5).x, 960);
 
   const broken = planCamera([two[0], { t: 2.6, kind: "break" }, two[1]], view, { end: 10 });
@@ -78,4 +78,22 @@ test("the stage never shows past its edges when zoomed", () => {
 test("a step can opt out of zooming", () => {
   const keys = planCamera([{ t: 3, kind: "target", box: btn(100, 100), click: true, zoom: false }], view, { end: 10 });
   assert.equal(cameraAt(keys, 3).z, 1);
+});
+
+test("holds through typing, then eases out soon after", () => {
+  const keys = planCamera([{ t: 2, end: 5, kind: "target", box: btn(100, 100) }], view, { end: 12 });
+  assert.equal(cameraAt(keys, 4.9).z, 1.4, "still in while typing");
+  assert.equal(cameraAt(keys, 7).z, 1, "out within a second and a half of the last keystroke");
+});
+
+test("a zoom with no room to move calmly is skipped, not rushed", () => {
+  const keys = planCamera([{ t: 2, kind: "target", box: btn(100, 100), click: true }, { t: 2.3, kind: "break" }], view, { end: 10 });
+  assert.equal(keys.length, 1);
+});
+
+test("moves are gentle: no zoom change faster than a sine ease over 0.9 s", () => {
+  const keys = planCamera([{ t: 3, kind: "target", box: btn(100, 100), click: true }], view, { end: 10 });
+  let fastest = 0;
+  for (let t = 0; t < 10; t += 1 / 30) fastest = Math.max(fastest, Math.abs(cameraAt(keys, t + 1 / 30).z - cameraAt(keys, t).z) * 30);
+  assert.ok(fastest <= (0.4 * Math.PI) / 2 / 0.9 + 0.01, `peak zoom speed ${fastest.toFixed(2)}/s`);
 });
