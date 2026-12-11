@@ -2,10 +2,17 @@
 
 ## Unreleased
 
+### Added
+- `capture.mjs --frame-only` re-frames the last raw screenshots without starting the app, for a new look or theme.
+
+### Fixed
+- Plain inline screenshots are saved with real transparency. They came out with white corners around the window and phone frames, which showed on GitHub in dark mode.
+
 ### Changed
 - **No more shared violet/teal backdrop.** The hero and social card sit on a deep shade of the app's own color, read from its button, nav bar and link colors (a map or photo fooled a pixel count), with the screenshot's pixels as a fallback. `theme.accent` sets it by hand. Inline screenshots have no backdrop, just the window with a thin border; `theme.inlineBackdrop: true` brings it back.
 - **The browser frame matches the page:** light chrome around a light page, dark around a dark one.
 - **Architecture diagrams are images.** New `diagram.mjs` draws a Mermaid diagram as light and dark SVGs in the app's color, with rounded boxes and labels the lines don't cross, shown with `<picture>`. GitHub puts pan and zoom controls on every ```` ```mermaid ```` block; images have none. Mermaid is now a dependency, and `doctor.mjs --fix` installs it. 9 new tests for the color helpers (`look.mjs`). Shipshape's own README diagram is drawn this way now.
+- **Shipshape's own images match.** The README gallery, social card, demo GIF and plugin icon sit on Shipshape's green instead of the violet/teal gradient, and the gallery and demo show the repos' new heroes.
 
 ## 0.6.0 (2026-12-10)
 
