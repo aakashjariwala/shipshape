@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- **Zoom-on-click demos with captions.** The demo is re-rendered on a stage: the app in a window on the hero's backdrop, a camera that zooms in where each click or typed text lands, pans between nearby actions and pulls back out on a scroll or page change, a cursor that glides to each target and ripples on clicks, and a `caption` per flow step shown in a strip under the window. New `demo.mjs` plans the camera, cursor and captions (7 tests). `"zoom": false`, `"maxZoom"` and `"plainDemo": true` tune or turn it off.
 - `capture.mjs --frame-only` re-frames the last raw screenshots without starting the app, for a new look or theme.
 - **A row of phones for phone-first apps.** When the hero page has no desktop shot, the hero and social card show up to three framed phones instead of a browser window with empty sides. `"hero": { "phones": [...] }` picks the pages.
 - **Diagram previews.** `diagram.mjs` also writes `.shipshape/<name>-preview.png`, both themes side by side as GitHub shows them, so a tangled layout is caught by looking at one image.
