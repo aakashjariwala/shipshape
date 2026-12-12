@@ -283,3 +283,32 @@ test("a private-key header used as a placeholder isn't a key", () => {
   assert.equal(json.safeToPublish, true);
   assert.equal(json.secrets[0].severity, "possible");
 });
+
+test("an animated WebP counts as a demo, a still one doesn't", () => {
+  const webp = (flag, second) => `RIFF....WEBPVP8X....${flag}.........${second}....`;
+  const run = (file) => item(check(makeRepo({ ...polished, "README.md": goodReadme.replace("demo.gif", "demo.webp"), "docs/readme/demo.webp": file })).json, "shows.demo").points;
+  assert.equal(run(webp("x", "ANIM")), 3);
+  assert.equal(run(webp("y", "VP8 ")), 0);
+});
+
+test("a secret only on another branch is reported as such, with the score underneath the cap", () => {
+  const dir = makeRepo(polished);
+  const git = (...a) => execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...a], { cwd: dir, stdio: "ignore" });
+  git("switch", "-q", "-c", "other");
+  fs.writeFileSync(path.join(dir, "config.js"), `const k = "${fake.anthropic()}";\n`);
+  git("add", "-A", "--force");
+  git("commit", "-q", "-m", "Try a key");
+  git("switch", "-q", "main");
+  const { json } = check(dir, "--review", fullReview());
+  assert.equal(json.secrets.find((x) => x.kind === "Anthropic key").otherBranch, true);
+  assert.match(issue(json, "secrets").detail, /on another branch/);
+  assert.equal(json.score, 40);
+  assert.ok(json.scoreWithoutCap > 40);
+});
+
+test("a heading about limits counts, whatever it's called", () => {
+  const points = (h) => item(check(makeRepo({ ...polished, "README.md": `# demo\n\n## ${h}\nOne region only.\n` })).json, "depth.next").points;
+  assert.equal(points("Known limits"), 2);
+  assert.equal(points("Limitations"), 2);
+  assert.equal(points("Unlimited plans"), 0);
+});

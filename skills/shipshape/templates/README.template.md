@@ -41,7 +41,8 @@ Two or three sentences. The problem, and what this does about it. Personal is fi
 
 ## Demo
 
-<img src="docs/readme/demo.gif" alt="Short walkthrough: open the app, scroll the stats, switch to history" width="100%">
+<!-- demo.webp from film.mjs, or demo.gif from a plain recording. The alt text says what happens, shot by shot. -->
+<img src="docs/readme/demo.webp" alt="A post is typed and lands in the feed, a Spanish post is translated, and its author gets a follower" width="100%">
 
 ## How it works
 
