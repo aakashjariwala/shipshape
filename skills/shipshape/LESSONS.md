@@ -22,7 +22,8 @@ Rules for this file:
 - The browser frame appends `path` to `displayUrl`, so a page with a long hash or query shows it all. Give that page an absolute URL as `path` (absolute paths aren't appended) and the short address you want as its `displayUrl`.
 - When the hero page has `mobile: false`, `hero.png` is the same image as `<page>.png`. Use the hero and delete the duplicate.
 - A click on a nav link can hit a hidden duplicate first (the mobile menu's copy), then time out on "not visible". Add `:visible` to the selector (`a[href='/x/']:visible`).
-- A fresh venv for an older Python app can pull newer transitive deps than its era (e.g. an image library that dropped an encoder), and every page 500s. Pin the older versions in the throwaway venv, clear any half-built cache rows, and put the workaround in the README's run section.
+- A fresh venv for an older Python app can pull newer transitive deps than its era (e.g. an image library that dropped an encoder), and every page 500s. Pin the older versions in the throwaway venv, clear any half-built cache rows, and put the workaround in the README's run section. If pinning the encoder doesn't help, pin the library that calls it. Tell the user: a fresh install from their README is probably broken too
+- Seeded demo data ages: "3 years ago" on every row looks abandoned. Shift the dates to now in the throwaway database, and say so
 - To check a demo, pull frames from the MP4 by time (`ffmpeg -ss`), not every Nth frame: frames pile up during loading spinners, so a sample by count shows mostly those.
 - Dev servers can rewrite generated files that are tracked (type declarations, route trees). Check `git status` before committing and revert what the server wrote.
 

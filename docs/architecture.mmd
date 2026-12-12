@@ -3,7 +3,10 @@ flowchart LR
   skill --> cfg[".shipshape/capture.json<br/>pages, demo flow, env"]
   cfg --> capture["capture.mjs<br/>Playwright + ffmpeg"]
   capture --> privacy["privacy.mjs<br/>scan every page"]
-  capture --> out["docs/readme/<br/>frames, hero, GIF, card"]
+  cfg --> film["film.mjs<br/>demo film from real UI"]
+  film --> privacy
+  film --> out
+  capture --> out["docs/readme/<br/>frames, hero, film, card"]
   skill --> readme["README.md<br/>on a new branch"]
   skill --> diagram["diagram.mjs<br/>light + dark diagrams"]
   skill --> ci["ci.mjs<br/>CI workflow, if you want it"]

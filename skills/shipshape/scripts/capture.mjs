@@ -14,11 +14,10 @@
 // Paths in the config are relative to the repo root (the folder that holds .shipshape/).
 
 import { chromium, devices } from "playwright";
-import { spawn, execFileSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import net from "node:net";
-import { scanText } from "./privacy.mjs";
+import { createApp, findFfmpeg } from "./app.mjs";
 import { accentFromColors, accentFromPixels, backdrop, chrome } from "./look.mjs";
 
 const args = process.argv.slice(2);
@@ -40,8 +39,6 @@ if (!cfg.keepRaw && !only && !demoOnly && !frameOnly) fs.rmSync(rawDir, { recurs
 fs.mkdirSync(rawDir, { recursive: true });
 
 const baseUrl = (cfg.baseUrl ?? `http://127.0.0.1:${cfg.start?.port ?? 3000}`).replace(/\/$/, "");
-// A path is joined to baseUrl (or the page's own baseUrl, for apps on several hosts); a full URL is used as is.
-const urlFor = (p, base = baseUrl) => (/^https?:\/\//.test(p) ? p : base.replace(/\/$/, "") + p);
 const colorScheme = cfg.colorScheme ?? "dark";
 // theme.accent: the app's main color (picked from the hero screenshot when not set). The hero and social
 // card sit on a deep shade of it; theme.background overrides that with any CSS background. Inline
@@ -54,105 +51,10 @@ const theme = {
 let frame = chrome(colorScheme);
 let stageBg = theme.background ?? null; // set in frameImages once the accent is known
 const result = { outDir: rel(outDir), files: [], warnings: [], privacy: [] };
+const { urlFor, prepareContext, startServer, stopServer, runStep, scanPage, errorPage, serverLog } = createApp({ cfg, repoRoot, workDir, baseUrl, result, fail });
 const allPages = cfg.pages ?? [{ name: "home", path: "/" }];
 const pagesToTake = only ? allPages.filter((p) => only.includes(p.name)) : allPages;
 if (only && pagesToTake.length !== only.length) fail(`--only names a page that isn't in the config: ${only.filter((n) => !allPages.some((p) => p.name === n)).join(", ")}`);
-
-// Elements hidden in every screenshot and recording: dev overlays plus anything
-// listed in cfg.hide (sample-data banners, cookie notices).
-const DEV_OVERLAYS = [
-  "nextjs-portal", "#__next-build-watcher", "vite-error-overlay", // Next.js, Vite
-  "#__vue-devtools-container__", "#vue-inspector-container", "#nuxt-devtools-container", // Vue, Nuxt
-  "astro-dev-toolbar", "#svelte-inspector-host", ".tsqd-parent-container", // Astro, Svelte, TanStack Query
-];
-const hideCss = [...DEV_OVERLAYS, ...(cfg.hide ?? [])]
-  .map((sel) => `${sel}{display:none!important}`)
-  .join("\n");
-async function prepareContext(ctx) {
-  await ctx.addInitScript((css) => {
-    const add = () => {
-      const st = document.createElement("style");
-      st.textContent = css;
-      document.documentElement.appendChild(st);
-    };
-    if (document.documentElement) add();
-    else document.addEventListener("DOMContentLoaded", add);
-  }, hideCss);
-  return ctx;
-}
-
-
-// ---------------------------------------------------------------- server
-
-async function startServer(start) {
-  if (!start) return null;
-  const port = start.port;
-  if (await portInUse(port)) {
-    fail(
-      `Port ${port} is already in use. Something else is running there (maybe the real app with real data). ` +
-        `Pick a free port in capture.json.`,
-    );
-  }
-  const env = { ...process.env, ...start.env, PORT: String(port), BROWSER: "none" };
-  const child = spawn(start.command, {
-    cwd: path.resolve(repoRoot, start.cwd ?? "."),
-    env,
-    shell: true,
-    detached: true,
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  let log = "";
-  const logFile = path.join(workDir, "server.log");
-  fs.writeFileSync(logFile, "");
-  const onData = (d) => {
-    log += d;
-    fs.appendFileSync(logFile, d);
-  };
-  child.stdout.on("data", onData);
-  child.stderr.on("data", onData);
-  child.on("exit", (code, sig) => fs.appendFileSync(logFile, `\n[shipshape] server exited: code ${code} signal ${sig}\n`));
-  const deadline = Date.now() + (start.timeoutMs ?? 120_000);
-  while (Date.now() < deadline) {
-    if (child.exitCode !== null) {
-      // Some dev servers detach and exit 0 (Astro does when it detects an AI agent). The server then
-      // keeps running on the port, outside Shipshape's control, so say so instead of "exited early".
-      if (child.exitCode === 0 && (await portInUse(port))) {
-        fail(
-          `"${start.command}" started the server in the background and exited, so Shipshape can't manage or stop it. ` +
-            `It is still running on port ${port}: stop it (for Astro, \`astro dev stop\` or \`astro preview stop\`), then use a command that stays in the foreground ` +
-            `(for Astro 7+, add --ignore-lock).\n${log.slice(-1000)}`,
-        );
-      }
-      fail(`Server exited early:\n${log.slice(-2000)}`);
-    }
-    try {
-      await fetch(baseUrl, { redirect: "manual" });
-      return child;
-    } catch {
-      await sleep(500);
-    }
-  }
-  stopServer(child);
-  fail(`Server did not answer at ${baseUrl} in time:\n${log.slice(-2000)}`);
-}
-
-function stopServer(child) {
-  if (!child || child.exitCode !== null) return;
-  try {
-    process.kill(-child.pid, "SIGTERM");
-  } catch {}
-}
-
-// Check IPv4 and IPv6: some servers (Astro preview, Vite on newer Node) listen on ::1 only.
-async function portInUse(port) {
-  const tryHost = (host) =>
-    new Promise((resolve) => {
-      const s = net.connect({ port, host });
-      s.once("connect", () => (s.destroy(), resolve(true)));
-      s.once("error", () => resolve(false));
-    });
-  return (await tryHost("127.0.0.1")) || (await tryHost("::1"));
-}
 
 // ---------------------------------------------------------------- screenshots
 
@@ -178,13 +80,17 @@ async function capturePages(browser) {
       if (kind === "desktop" && p.desktop === false) continue;
       const page = await ctx.newPage();
       const res = await page.goto(urlFor(p.path, p.baseUrl), { waitUntil: "networkidle", timeout: 90_000 });
+      const where = `${p.name} (${kind}, ${p.path})`, broken = p.before?.length ? await errorPage(page, res, 500) : null;
+      if (broken) throw new Error(`${where}: the app answered ${broken}. End of .shipshape/server.log:\n${serverLog()}`);
       if (p.waitFor) {
-        await page.waitForSelector(p.waitFor, { timeout: 30_000 }).catch((e) => {
-          throw new Error(`${p.name} (${kind}, ${p.path}): waitFor "${p.waitFor}" never became visible. ` +
+        await page.waitForSelector(p.waitFor, { timeout: (await errorPage(page, res)) ? 2000 : 30_000 }).catch(async (e) => {
+          const error = await errorPage(page, res);
+          if (error) throw new Error(`${where}: the app answered ${error}, so waitFor "${p.waitFor}" never showed. End of .shipshape/server.log:\n${serverLog()}`);
+          throw new Error(`${where}: waitFor "${p.waitFor}" never became visible. ` +
             `Check the selector or drop waitFor and use settleMs.\n${e.message}`);
         });
       }
-      for (const step of p.before ?? []) await runStep(page, step);
+      for (const step of p.before ?? []) await runStep(page, step).catch((e) => { throw new Error(`${where}, before: ${e.message}`); });
       await page.waitForTimeout(p.settleMs ?? 1200);
       const file = path.join(rawDir, `${p.name}-${kind}.png`);
       // A debug page is never saved: it prints environment details (paths, usernames, emails).
@@ -244,14 +150,6 @@ async function checkForErrors(page, p, status) {
     "Something went wrong",
   ].find((s) => text.includes(s));
   if (bad) result.warnings.push(`${p.name} (${p.path}) shows "${bad}". Check the screenshot.`);
-}
-
-/** Personal data in what the page shows (see privacy.mjs). cfg.privacy.allow lists text that's fine to show. */
-async function scanPage(page, where) {
-  const text = (await page.innerText("body").catch(() => "")) ?? "";
-  for (const f of scanText(text, cfg.privacy?.allow ?? [])) {
-    if (!result.privacy.some((x) => x.kind === f.kind && x.match === f.match)) result.privacy.push({ where, ...f });
-  }
 }
 
 // ---------------------------------------------------------------- framing
@@ -600,70 +498,10 @@ function makeGif(ffmpeg, input, gif, { width, fps }) {
   return Math.min(fps, 12);
 }
 
-async function runStep(page, s) {
-  if (s.if) {
-    // Conditional steps, e.g. log in only when the login form is showing.
-    const shown = await page.locator(s.if).first().isVisible({ timeout: 2000 }).catch(() => false);
-    if (shown) for (const t of s.then ?? []) await runStep(page, t);
-    return;
-  }
-  if (s.goto) await page.goto(urlFor(s.goto), { waitUntil: "networkidle", timeout: 90_000 });
-  else if (s.wait) await page.waitForTimeout(s.wait);
-  else if (s.click) await page.locator(s.click).first().click();
-  else if (s.hover) await page.locator(s.hover).first().hover();
-  else if (s.type) await page.locator(s.type[0]).first().pressSequentially(s.type[1], { delay: 60 });
-  else if (s.select) await page.locator(s.select[0]).first().selectOption(s.select[1]);
-  else if (s.fill) await page.locator(s.fill[0]).first().fill(s.fill[1]);
-  else if (s.upload) await page.locator(s.upload[0]).first().setInputFiles(path.resolve(repoRoot, s.upload[1]));
-  else if (s.press) await page.keyboard.press(s.press);
-  else if (s.scroll !== undefined) await smoothScroll(page, s.scroll, s.duration ?? 1200);
-  else if (s.scrollTo) {
-    // Put the element near the top of the view (offset = px of space above it).
-    await page.locator(s.scrollTo).first().evaluate((el, offset) => {
-      window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - offset, behavior: "instant" });
-    }, s.offset ?? 80);
-  }
-  if (s.after) await page.waitForTimeout(s.after);
-}
-
-async function smoothScroll(page, dy, ms) {
-  const steps = Math.max(1, Math.round(ms / 16));
-  await page.mouse.move(640, 400);
-  // Total scroll offset of the page and every scrollable box under the mouse.
-  const offset = () =>
-    page.evaluate(() => {
-      let total = window.scrollY;
-      for (let el = document.elementFromPoint(640, 400); el; el = el.parentElement) total += el.scrollTop;
-      return total;
-    });
-  const before = await offset().catch(() => null);
-  for (let i = 0; i < steps; i++) {
-    await page.mouse.wheel(0, dy / steps);
-    await page.waitForTimeout(16);
-  }
-  const after = await offset().catch(() => null);
-  if (before !== null && after !== null && Math.abs(after - before) < 5) {
-    result.warnings.push(`A scroll of ${dy}px on ${page.url()} didn't move the page (it may be too short). The demo shows a still frame there: drop that step.`);
-  }
-}
-
-function findFfmpeg() {
-  for (const c of ["ffmpeg", "/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg"]) {
-    try {
-      execFileSync(c, ["-version"], { stdio: "ignore" });
-      return c;
-    } catch {}
-  }
-  return null;
-}
-
 // ---------------------------------------------------------------- utils
 
 function rel(p) {
   return path.relative(repoRoot, p);
-}
-function sleep(ms) {
-  return new Promise((r) => setTimeout(r, ms));
 }
 function fail(msg) {
   console.error(`shipshape capture: ${msg}`);

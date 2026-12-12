@@ -108,7 +108,19 @@ lines.forEach((l, i) => {
 const shots = real ? media.filter((m) => !BADGE.test(m.src) && !/logo|icon|avatar|favicon|opencollective/i.test(m.src) && !(/\.svg(\?|$)/i.test(m.src) && m.alt.trim().split(/\s+/).length <= 1)) : [];
 const nonEmptyLineOf = (i) => lines.slice(0, i + 1).filter((l) => l.trim()).length;
 const firstShot = shots[0];
-const demo = shots.some((m) => m.video || /\.(gif|mp4|webm|mov)(\?|$)/i.test(m.src)) || (real && /youtu\.?be|loom\.com|vimeo\.com/i.test(readme));
+// An animated WebP says so in its header ("ANIM"); a still one is just a screenshot.
+const animatedWebp = (src) => {
+  if (!/\.webp$/i.test(src) || /^[a-z]+:/i.test(src)) return false;
+  try {
+    const fd = fs.openSync(path.join(repo, src.replace(/^\//, "")), "r"), head = Buffer.alloc(256);
+    fs.readSync(fd, head, 0, 256, 0);
+    fs.closeSync(fd);
+    return head.includes("ANIM");
+  } catch {
+    return false;
+  }
+};
+const demo = shots.some((m) => m.video || /\.(gif|mp4|webm|mov)(\?|$)/i.test(m.src) || animatedWebp(m.src)) || (real && /youtu\.?be|loom\.com|vimeo\.com/i.test(readme));
 const diagram = real && (/```mermaid/.test(readme) || shots.some((m) => /architect|diagram|flow|overview/i.test(m.src + " " + m.alt)));
 
 // ------------------------------------------------------------ GitHub
@@ -276,7 +288,7 @@ measure("depth", "how", "Explains how it works", 2, hasHeading(/how it works|arc
 const changelog = tracked.some((f) => /^(changelog|changes|history|releases)(\.md)?$/i.test(f)) || Boolean(gh?.latestRelease);
 measure("depth", "releases", "A changelog or releases", 2, changelog ? 2 : 0, gh?.latestRelease?.tagName ?? "",
   "Keep a CHANGELOG.md or tag releases on GitHub, so people can see it's maintained and what changed.");
-measure("depth", "next", "Status, limits or roadmap", 2, hasHeading(/roadmap|limitations?|known issues|caveats|todo|what's next|next steps|future|status|not yet|faq/i) ? 2 : 0, "",
+measure("depth", "next", "Status, limits or roadmap", 2, hasHeading(/roadmap|limit(ation)?s?\b|known issues|caveats|todo|what's next|next steps|future|status|not yet|faq/i) ? 2 : 0, "",
   "Add a short section on what doesn't work yet and what's next. It reads as confidence, not weakness.");
 
 // ------------------------------------------------------------ safety (a gate, not points)
@@ -312,13 +324,20 @@ const jwtRole = (token) => {
     return null;
   }
 };
+// Every branch is scanned, since all of them are public when the repo is. Findings say when they're not on this one.
+const onHead = new Set((sh("git", ["rev-list", "HEAD"]) ?? "").split("\n"));
 await new Promise((resolve) => {
-  const git = spawn("git", ["log", "-p", "--all", "--no-color", "--no-ext-diff", "-U0", "--format=commit %h %ad", "--date=short"], { cwd: repo });
+  const git = spawn("git", ["log", "-p", "--all", "--no-color", "--no-ext-diff", "-U0", "--format=commit %H %h %ad", "--date=short"], { cwd: repo });
   const rl = readline.createInterface({ input: git.stdout, crlfDelay: Infinity });
   let commit = "";
+  let here = true;
   let file = "";
   rl.on("line", (line) => {
-    if (line.startsWith("commit ")) return void (commit = line.slice(7));
+    if (line.startsWith("commit ")) {
+      const [full, ...rest] = line.slice(7).split(" ");
+      (here = onHead.has(full)), (commit = rest.join(" "));
+      return;
+    }
     if (line.startsWith("+++ ")) return void (file = line.replace(/^\+\+\+ (b\/)?/, ""));
     if (!line.startsWith("+") || line.startsWith("+++") || skipFile.test(file) || VENDORED.test(file)) return;
     const text = line.slice(1, 2001);
@@ -343,7 +362,7 @@ await new Promise((resolve) => {
       }
       if (severity === "high" && LOW_RISK.test(file)) (label += " (in tests or docs)"), (severity = "possible");
       const key = `${label}:${m[0]}`;
-      if (!findings.has(key)) findings.set(key, { kind: label, severity, file, commit, preview: m[0].slice(0, 10) + "…", inCurrentTree: false, _match: m[0] });
+      if (!findings.has(key) || (here && findings.get(key).otherBranch)) findings.set(key, { kind: label, severity, file, commit, preview: m[0].slice(0, 10) + "…", inCurrentTree: false, otherBranch: !here, _match: m[0] });
     }
   });
   rl.on("close", resolve);
@@ -362,7 +381,7 @@ const safeToPublish = serious.length === 0 && secretFiles.length === 0;
 const safety = {
   pass: safeToPublish && gitignoreOk && vendoredDirs.length === 0,
   issues: [
-    serious.length && { id: "secrets", label: "Secrets in the code or git history", detail: serious.map((s) => `${s.kind} in ${s.file} (${s.commit})`).join("; "), fix: "Rotate each key first, then remove it from history (git filter-repo) before the repo goes public." },
+    serious.length && { id: "secrets", label: "Secrets in the code or git history", detail: serious.map((s) => `${s.kind} in ${s.file} (${s.commit}${s.otherBranch ? ", on another branch" : ""})`).join("; "), fix: "Rotate each key first, then remove it from history (git filter-repo) before the repo goes public." },
     secretFiles.length && { id: "secret-files", label: "Secret files committed", detail: secretFiles.join(", "), fix: "Remove them, add them to .gitignore, and rotate anything they held." },
     !gitignoreOk && { id: "gitignore-env", label: ".gitignore doesn't keep .env files out", detail: "", fix: "Add `.env*` and `!.env.example` to .gitignore." },
     vendoredDirs.length && { id: "vendored", label: "Installed dependencies committed", detail: vendoredDirs.slice(0, 5).join(", ") + (vendoredDirs.length > 5 ? ` (+${vendoredDirs.length - 5} more)` : ""), fix: "Remove them from git (git rm -r --cached) and add the folder to .gitignore." },
@@ -408,6 +427,7 @@ const areas = AREAS.map(([id, label]) => {
 const complete = reviewTodo.length === 0;
 let score = complete ? Math.round(areas.reduce((a, x) => a + x.score, 0)) : null;
 const cappedBy = score !== null && !safeToPublish && score > 40 ? "secrets" : null;
+const uncapped = cappedBy ? score : null; // what it scores once the secrets are dealt with
 if (cappedBy) score = 40;
 
 // The three changes worth the most points, after anything unsafe.
@@ -445,6 +465,7 @@ console.log(
       kind: repoKind,
       score,
       cappedBy,
+      ...(cappedBy && { scoreWithoutCap: uncapped }),
       measured: { points: measuredTotal, max: measuredMax },
       github,
       safeToPublish,
