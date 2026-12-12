@@ -108,7 +108,19 @@ lines.forEach((l, i) => {
 const shots = real ? media.filter((m) => !BADGE.test(m.src) && !/logo|icon|avatar|favicon|opencollective/i.test(m.src) && !(/\.svg(\?|$)/i.test(m.src) && m.alt.trim().split(/\s+/).length <= 1)) : [];
 const nonEmptyLineOf = (i) => lines.slice(0, i + 1).filter((l) => l.trim()).length;
 const firstShot = shots[0];
-const demo = shots.some((m) => m.video || /\.(gif|mp4|webm|mov)(\?|$)/i.test(m.src)) || (real && /youtu\.?be|loom\.com|vimeo\.com/i.test(readme));
+// An animated WebP says so in its header ("ANIM"); a still one is just a screenshot.
+const animatedWebp = (src) => {
+  if (!/\.webp$/i.test(src) || /^[a-z]+:/i.test(src)) return false;
+  try {
+    const fd = fs.openSync(path.join(repo, src.replace(/^\//, "")), "r"), head = Buffer.alloc(256);
+    fs.readSync(fd, head, 0, 256, 0);
+    fs.closeSync(fd);
+    return head.includes("ANIM");
+  } catch {
+    return false;
+  }
+};
+const demo = shots.some((m) => m.video || /\.(gif|mp4|webm|mov)(\?|$)/i.test(m.src) || animatedWebp(m.src)) || (real && /youtu\.?be|loom\.com|vimeo\.com/i.test(readme));
 const diagram = real && (/```mermaid/.test(readme) || shots.some((m) => /architect|diagram|flow|overview/i.test(m.src + " " + m.alt)));
 
 // ------------------------------------------------------------ GitHub

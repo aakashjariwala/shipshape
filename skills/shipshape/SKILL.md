@@ -1,6 +1,6 @@
 ---
 name: shipshape
-description: Make a repo portfolio-ready. Runs the app with sample data, captures framed screenshots, a hero image, a social preview card and a demo GIF, writes a polished README, gives the repo an honest 0–100 score against pinned benchmark repos with the changes worth the most points, checks secrets in the full git history, scans every screenshot for personal data and delivers it all on a new branch. Use when the user asks to write or improve a README, make a repo look professional, add screenshots or a demo GIF to a repo, refresh README screenshots after the app changed, add a sample-data mode so an app can be shown without real data, get a repo ready to go public, or runs /shipshape.
+description: Make a repo portfolio-ready. Runs the app with sample data, captures framed screenshots, a hero image, a social preview card and a short demo film made from real pieces of the app, writes a polished README, gives the repo an honest 0–100 score against pinned benchmark repos with the changes worth the most points, checks secrets in the full git history, scans every screenshot for personal data and delivers it all on a new branch. Use when the user asks to write or improve a README, make a repo look professional, add screenshots, a demo video or a demo GIF to a repo, refresh README screenshots after the app changed, add a sample-data mode so an app can be shown without real data, get a repo ready to go public, or runs /shipshape.
 ---
 
 # Shipshape
@@ -81,13 +81,13 @@ Write `.shipshape/capture.json` (and make sure `.shipshape/` is in `.gitignore`)
 - If there's no way to run it locally but there is a public live URL showing only demo or non-personal data, leave out `start` and set `baseUrl` to the live URL.
 - `hide`: CSS selectors to hide in every capture, e.g. a "sample data" banner or cookie notice. Dev overlays (Next.js, Vite, Vue and Nuxt DevTools, Astro's toolbar, Svelte inspector, TanStack Query devtools) are always hidden. If you hide a sample-data banner, say in the README that screenshots use sample data.
 - Pages: 2–5, each showing one feature. Per-page options: `waitFor` (selector), `before` (steps like the flow's, e.g. open a tab), `settleMs`, `fullPage`, `mobile: false`, `desktop: false`. Apps on several hosts (a dashboard on `dash.localhost`, public pages on `acme.localhost`) need one config: give those pages their own `baseUrl` and `displayUrl`, and use full URLs in the flow's `goto`. `"hero": false` skips the hero and social card. Phone-only apps (`desktop: false` on the hero page) get a row of up to three framed phones as the hero and social card on their own; `"hero": { "phones": ["upload", "drafts", "review"] }` picks which.
-- Flow steps (also usable in a page's `before`): `goto`, `wait`, `click`, `hover`, `type: [selector, text]`, `fill: [selector, value]` (sets it at once; use for date and time inputs), `select: [selector, option value]`, `upload: [selector, file path from the repo root]`, `press`, `scroll` (+`duration`), `scrollTo` (+`offset`: px of space left above the element, default 80), and `{ "if": selector, "then": [steps] }` to run steps only when something is showing (e.g. log in to a local admin with a test password from the env you set, only when the login form is there); any step can add `after` (ms). Click by `href`, id or `data-*` attribute where you can; `text=` selectors break when the copy changes. Aim for 8–15 seconds showing the main thing the app does. No login screens, no long waits.
+- Flow steps (also usable in a page's `before`): `goto`, `wait`, `click`, `hover`, `type: [selector, text]`, `fill: [selector, value]` (sets it at once; use for date and time inputs), `select: [selector, option value]`, `upload: [selector, file path from the repo root]`, `press`, `scroll` (+`duration`), `scrollTo` (+`offset`: px of space left above the element, default 80), and `{ "if": selector, "then": [steps] }` to run steps only when something is showing (e.g. log in to a local admin with a test password from the env you set, only when the login form is there); any step can add `after` (ms). Click by `href`, id or `data-*` attribute where you can; `text=` selectors break when the copy changes. A recording aims for 8–15 seconds showing the main thing the app does. No login screens, no long waits.
 - `privacy.allow`: text the scan may ignore, as plain strings or `"/regex/"`, e.g. `{ "privacy": { "allow": ["me@mysite.dev"] } }`. Only with the user's yes.
 - Theme: the hero and social card sit on a deep shade of the app's own color, picked from the hero screenshot. If it picks the wrong color (a photo, a status badge), set `theme.accent` to the brand color. `theme.background` takes any CSS background instead. Inline screenshots have no backdrop: just the window with a thin border, so a README of several shots doesn't repeat the same gradient. `"theme": { "inlineBackdrop": true }` puts them on the backdrop too. The browser frame matches each screenshot: light around a light page, dark around a dark one.
 
 **Check the plan with the user before running anything.** One short message, 8 lines at most:
 - how it will run: the start command, and where the sample data comes from (existing demo mode, a seed script in `.shipshape/`, or a sample mode you'd add to the app's code)
-- the pages to capture and the demo flow, one line each
+- the pages to capture, one line each, and the demo: a film (its 3 or 4 headlines in order, see `$SKILL/FILM.md`) or the plain recording, and why
 - what changes in the repo: a new branch with the README and `docs/readme/` images, the `.gitignore` and `.env.example` fixes, and any app code (sample mode) as its own commit
 - if the repo has no CI and is on GitHub: offer to add a workflow that runs its own checks on every push (see step 6)
 - your questions from step 2, if any
@@ -97,11 +97,13 @@ Wait for a yes, and take any changes into the config. Skip this only for a refre
 ### 4. Capture
 Run `node "$SKILL/scripts/capture.mjs" .shipshape/capture.json`. Then **look at every image it lists** (Read the PNGs). Check for: error pages, loading spinners, empty states, cookie banners, dev overlays (the Next.js "N" badge or error toast), and any personal data. Read the `privacy` list in the output too: it catches text you might miss, but not numbers in charts or text inside images, so it doesn't replace looking. Fix the config (selectors, waits, `before` steps, env) and run again until every image is good and `privacy` is empty. Delete images you won't use.
 
-While fixing one page, `--only=<page>[,<page>]` retakes just those pages and `--no-demo` skips the GIF, which saves most of the time. `--demo-only` remakes just the GIF. `--frame-only` re-frames the last raw screenshots without starting the app, for a theme change.
+**The demo.** By default it's a film: read `$SKILL/FILM.md` and follow it, with `"flow"` left out of the config. Take the screenshots first, since the film uses the same sample data. If the app suits a plain recording better (FILM.md says when), write a `flow` and `capture.mjs` records it as `demo.gif`.
 
-Optional knobs: `gifWidth` (default 960, or 400 when `demoViewport` is phone-sized), `gifFps` (default 20), `desktopViewport`, `demoViewport`. The demo is recorded at 2x with each frame's real timing, and the GIF drops to 15 or 12 fps on its own if it would pass 8 MB. Leave `gifWidth` alone: a GIF narrower than the README column gets scaled up and looks blurry. If it's still too big, check for ambient animation (drifting background glows, shimmer): `"reducedMotion": true` records with prefers-reduced-motion on. Otherwise shorten the flow, cut long scrolls, or pause videos playing in the page.
+While fixing one page, `--only=<page>[,<page>]` retakes just those pages and `--no-demo` skips a recording. `--demo-only` remakes just the recording. `--frame-only` re-frames the last raw screenshots without starting the app, for a theme change.
 
-Outputs: `docs/readme/<page>.png` (browser frame), `<page>-mobile.png` (phone frame), `hero.png`, `social-preview.jpg` (1280×640, for GitHub's social preview), `demo.gif`. Also `.shipshape/demo.mp4` (for LinkedIn/X posts, not committed).
+Optional knobs for the recording: `gifWidth` (default 960, or 400 when `demoViewport` is phone-sized), `gifFps` (default 20), `desktopViewport`, `demoViewport`. The demo is recorded at 2x with each frame's real timing, and the GIF drops to 15 or 12 fps on its own if it would pass 8 MB. Leave `gifWidth` alone: a GIF narrower than the README column gets scaled up and looks blurry. If it's still too big, check for ambient animation (drifting background glows, shimmer): `"reducedMotion": true` records with prefers-reduced-motion on. Otherwise shorten the flow, cut long scrolls, or pause videos playing in the page.
+
+Outputs: `docs/readme/<page>.png` (browser frame), `<page>-mobile.png` (phone frame), `hero.png`, `social-preview.jpg` (1280×640, for GitHub's social preview), `demo.webp` (film) or `demo.gif` (recording). Also `.shipshape/demo.mp4` (for LinkedIn/X posts, not committed).
 
 ### 5. Write the README
 Follow `$SKILL/templates/README.template.md`. Rules:
@@ -131,7 +133,7 @@ On the same branch, fix what's safe and obviously right: add `.shipshape/` and m
    - the GitHub settings to apply, as ready-to-run commands, e.g.
      `gh repo edit --description "…" --homepage "https://…" --add-topic nextjs --add-topic supabase`
      and that the social preview image has to be uploaded by hand (Settings → General → Social preview → `docs/readme/social-preview.jpg`). GitHub only shows that setting on public repos; for a private repo, say it's for when they go public (the check lists it under `later`)
-   - where the demo MP4 is, for posting
+   - where the demo MP4 is, for posting, and anything in the film that's a stand-in (drawn footage, a canned answer from a paid service)
    - if the user has a portfolio site: that a case study for it is one step away (see **Case study**)
 4. Ask whether to push the branch and open a draft PR. On a yes: `git push -u origin HEAD` then `gh pr create --draft --fill`, using a PR body that shows the hero image and the before/after score.
 
@@ -180,6 +182,7 @@ Screens name raw captures, since the portfolio frames them in its own style: cap
 When the user asks to refresh the screenshots (the app changed, the README already came from Shipshape and `.shipshape/capture.json` exists):
 
 1. Run `capture.mjs` with the existing config (`--only=` for just the pages that changed). Look at every image and the `privacy` list as in step 4.
+   If the README has a film and `.shipshape/film/` is still there, run `film.mjs cut` and `sheet`, fix what moved, and render again. If the folder is gone and the film shows an old UI, plan a new one.
 2. Don't rewrite the README. Check that every image it links still exists and still matches its alt text; fix only lines that are now wrong (a renamed tab, a feature that's gone).
 3. Deliver as in step 7 on a branch like `shipshape/refresh`, with a short PR body listing which images changed.
 
