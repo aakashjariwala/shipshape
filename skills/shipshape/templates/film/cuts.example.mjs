@@ -12,7 +12,7 @@ export const setup = ({ repoRoot, env }) =>
 
 const POST = "Shipped my first Flask app today!";
 
-export default async function ({ page, open, cut, boxes }) {
+export default async function ({ page, open, cut, boxes, letters }) {
   // The translation service needs a paid key, so its answer is canned. Say so when you deliver the film.
   await page.route("**/translate", (r) => r.fulfill({ json: { text: "Today I learned about JOINs. My brain is full." } }));
   // Avatars asked for larger, then pinned to their real size, so they stay sharp.
@@ -31,11 +31,7 @@ export default async function ({ page, open, cut, boxes }) {
   await cut("say-empty", "form:has(#post)", { box: "#post" }, { pad: 8 });
   await page.fill("#post", POST);
   await cut("say", "form:has(#post)", { box: "#post", btn: "#submit" }, { pad: 8 });
-  boxes.say.text = await page.evaluate((s) => { // where each letter ends, for the typing
-    const c = getComputedStyle(document.querySelector("#post")), g = document.createElement("canvas").getContext("2d");
-    g.font = `${c.fontWeight} ${c.fontSize} ${c.fontFamily}`;
-    return { x: parseFloat(c.paddingLeft) + 1, y: parseFloat(c.paddingTop) + 1, ends: [...s].map((_, i) => g.measureText(s.slice(0, i + 1)).width) };
-  }, POST);
+  boxes.say.text = await letters("#post", POST); // where each letter ends, for the typing
   await page.click("#submit");
   await page.waitForTimeout(800);
 

@@ -25,7 +25,7 @@ Scripts live in this skill's folder (the base directory shown when this skill lo
 Run `node "$SKILL/scripts/doctor.mjs" . --fix`. It installs Playwright and Chromium into the skill folder if they're missing (the first run takes a minute) and checks the rest. On `FAIL`, stop and tell the user the `fix:` line. On `warn`, carry on and mention it once: no `ffmpeg` means no GIF or MP4, no signed-in `gh` means the GitHub part of the score is skipped, and uncommitted changes should be committed or stashed first (ask before touching them).
 
 ### 1. Check the repo
-Run `node "$SKILL/scripts/check.mjs" .` and keep the JSON. `safety` is a pass/fail gate (secrets in the code or history, secret files, `.gitignore`, committed dependencies). If it fails, put that first in your report; a real leak caps the score at 40.
+Run `node "$SKILL/scripts/check.mjs" .` and keep the JSON. `safety` is a pass/fail gate (secrets in the code or history, secret files, `.gitignore`, committed dependencies). If it fails, put that first in your report; a real leak caps the score at 40 (`scoreWithoutCap` has the score underneath: report both, or a much better repo reads as 40 → 40). `otherBranch: true` means the secret isn't in this branch's history.
 
 The score has five areas of 20 points: first impression, shows the work, easy to run, engineering and depth. The script measures about 60 points. The rest are judgment calls listed in `reviewTodo`, each with a guide. Grade them after step 2, once you've read the project:
 - Write `.shipshape/review-before.json`: `{ "<id>": { "points": n, "why": "the evidence, quoting the README or naming the file", "fix": "what would earn the rest" } }`, then run `check.mjs . --review .shipshape/review-before.json`. That's the **before** score.
@@ -85,11 +85,12 @@ Write `.shipshape/capture.json` (and make sure `.shipshape/` is in `.gitignore`)
 - `privacy.allow`: text the scan may ignore, as plain strings or `"/regex/"`, e.g. `{ "privacy": { "allow": ["me@mysite.dev"] } }`. Only with the user's yes.
 - Theme: the hero and social card sit on a deep shade of the app's own color, picked from the hero screenshot. If it picks the wrong color (a photo, a status badge), set `theme.accent` to the brand color. `theme.background` takes any CSS background instead. Inline screenshots have no backdrop: just the window with a thin border, so a README of several shots doesn't repeat the same gradient. `"theme": { "inlineBackdrop": true }` puts them on the backdrop too. The browser frame matches each screenshot: light around a light page, dark around a dark one.
 
-**Check the plan with the user before running anything.** One short message, 8 lines at most:
+**Check the plan with the user before running anything.** One short message, 10 lines at most. The demo's shots come from the code at this point, so they can still change once you see the screens:
 - how it will run: the start command, and where the sample data comes from (existing demo mode, a seed script in `.shipshape/`, or a sample mode you'd add to the app's code)
 - the pages to capture, one line each, and the demo: a film (its 3 or 4 headlines in order, see `$SKILL/FILM.md`) or the plain recording, and why
 - what changes in the repo: a new branch with the README and `docs/readme/` images, the `.gitignore` and `.env.example` fixes, and any app code (sample mode) as its own commit
 - if the repo has no CI and is on GitHub: offer to add a workflow that runs its own checks on every push (see step 6)
+- a secret or personal data you already found, in one line: where it is, and that it stays out of every image
 - your questions from step 2, if any
 
 Wait for a yes, and take any changes into the config. Skip this only for a refresh, or when the user already said to go ahead without asking.

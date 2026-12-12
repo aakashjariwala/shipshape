@@ -14,7 +14,12 @@
 - Phone-sized demos default to a 400 px GIF (was 960): a 520 px phone demo came out 7.4 MB. The size warning also names videos playing in the page.
 - Plain inline screenshots are saved with real transparency. They came out with white corners around the window and phone frames, which showed on GitHub in dark mode.
 
+### Fixed
+- Failures that said the wrong thing or nothing at all, from a full run on a Django CMS: an app error page (500, 404) is now reported as one, with the server log minus routine requests, instead of after 30 s as a missing element. A failed step names itself and its page. `click`, `hover`, `type`, `fill` and `if` use the first match that's showing, not a hidden copy. `scrollTo` scrolls boxes inside the page too, and warns when it can't. The film's `open()` keeps transitions short instead of off, since some menus wire up their buttons when a transition ends.
+- `check.mjs` says when a secret is only on another branch, reports `scoreWithoutCap` next to the capped 40, and counts "Known limits" as a limits section.
+
 ### Changed
+- `film.mjs cut` measures inside frames (`"iframe >> li"`) and has `letters()` for typing shots. `sheet` reminds you that its checks miss most mistakes.
 - Starting the app, running steps and the privacy scan moved from `capture.mjs` to `app.mjs`, shared with `film.mjs`.
 - **No more shared violet/teal backdrop.** The hero and social card sit on a deep shade of the app's own color, read from its button, nav bar and link colors (a map or photo fooled a pixel count), with the screenshot's pixels as a fallback. `theme.accent` sets it by hand. Inline screenshots have no backdrop, just the window with a thin border; `theme.inlineBackdrop: true` brings it back.
 - **The browser frame matches the page:** light chrome around a light page, dark around a dark one.

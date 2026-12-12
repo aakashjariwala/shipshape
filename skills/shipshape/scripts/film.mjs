@@ -41,12 +41,12 @@ async function cutParts() {
   const file = path.join(filmDir, "cuts.mjs");
   if (!fs.existsSync(file)) fail(`No ${rel(file)}. Start from templates/film/cuts.example.mjs.`);
   const film = await import(pathToFileURL(file));
-  if (typeof film.default !== "function") fail("cuts.mjs needs a default export: async ({ page, open, cut, step }) => { … }");
+  if (typeof film.default !== "function") fail("cuts.mjs needs a default export: async ({ page, open, cut, step, boxes, letters }) => { … }");
   const { viewport = { width: 390, height: 844 }, dpr = 4 } = film;
   const start = cfg.start && { ...cfg.start, env: { ...cfg.start.env, ...film.env } };
   // localhost, not 127.0.0.1: Next.js dev refuses its own scripts to other hosts, and then clicks silently do nothing.
   const baseUrl = (film.baseUrl ?? cfg.baseUrl ?? `http://localhost:${cfg.start?.port ?? 3000}`).replace(/\/$/, "").replace("//127.0.0.1", "//localhost");
-  const { urlFor, prepareContext, startServer, stopServer, runStep, scanPage } = createApp({ cfg, repoRoot, workDir, baseUrl, result, fail });
+  const { urlFor, prepareContext, startServer, stopServer, runStep, scanPage, errorPage, serverLog } = createApp({ cfg, repoRoot, workDir, baseUrl, result, fail });
   fs.rmSync(partsDir, { recursive: true, force: true });
   fs.mkdirSync(partsDir, { recursive: true });
   await film.setup?.({ repoRoot, filmDir, env: start?.env ?? {} });
@@ -67,15 +67,18 @@ async function cutParts() {
     page.on("pageerror", (e) => trouble.add(e.message.split("\n")[0]));
     page.on("console", (m) => m.type() === "error" && trouble.add(m.text().split("\n")[0].slice(0, 200)));
     const open = async (p, waitFor) => {
-      await page.goto(urlFor(p), { waitUntil: "networkidle", timeout: 90_000 });
-      if (waitFor) await page.waitForSelector(waitFor, { timeout: 30_000 });
-      // No blinking carets or half-finished transitions in a cutout.
-      await page.addStyleTag({ content: "*,*::before,*::after{caret-color:transparent!important;transition:none!important;animation-duration:0s!important;animation-delay:0s!important}" });
+      const res = await page.goto(urlFor(p), { waitUntil: "networkidle", timeout: 90_000 }), broken = await errorPage(page, res);
+      if (broken) throw new Error(`open("${p}"): the app answered ${broken}`);
+      if (waitFor) await page.waitForSelector(waitFor, { timeout: 30_000 }).catch(() => { throw new Error(`open("${p}"): "${waitFor}" never became visible`); });
+      // No blinking carets or half-finished transitions in a cutout. Transitions stay on but take no time: some
+      // menus attach their click handlers when the opening transition ends, and with none they never do.
+      await page.addStyleTag({ content: "*,*::before,*::after{caret-color:transparent!important;transition-duration:.01ms!important;transition-delay:0s!important;animation-duration:0s!important;animation-delay:0s!important}" });
       await page.evaluate(() => document.fonts.ready.then(() => {}));
       await page.waitForTimeout(300);
     };
     /** Screenshot the first match of `selector` as `name`. `parts` ({ key: selector inside it }) are measured too:
-        BOX[name][key] = [x, y, w, h]. "text=flow 71" measures just those words, inside a longer line. pad keeps focus rings and shadows around the element. The mouse is moved away
+        BOX[name][key] = [x, y, w, h]. "text=flow 71" measures just those words, inside a longer line, and "iframe >> li:last-child"
+        something inside a frame. pad keeps focus rings and shadows around the element. The mouse is moved away
         first, so a click doesn't leave a hover color behind; keepMouse leaves it there, for menus and tooltips. */
     const cut = async (name, selector, parts = {}, { pad = 0, keepMouse = false } = {}) => {
       for (const k of Object.keys(parts)) if (["w", "h", "dpr"].includes(k)) throw new Error(`cut "${name}": "${k}" is taken (it's the cutout's own size), call that part something else`);
@@ -92,6 +95,14 @@ async function cutParts() {
       const twin = [...shots].find(([, b]) => b.equals(png))?.[0];
       if (twin) result.warnings.push(`"${name}" is identical to "${twin}". If something was supposed to change in between, the click didn't work: see "pageErrors" and .shipshape/server.log.`);
       shots.set(name, png);
+      const framed = {}, inFrame = Object.entries(parts).filter(([, sel]) => sel.includes(" >> "));
+      for (const [key, sel] of inFrame) {
+        const [frame, ...rest] = sel.split(" >> ");
+        const r = await el.frameLocator(frame).locator(rest.join(" >> ")).first().boundingBox({ timeout: 5000 }).catch(() => null);
+        if (!r) throw new Error(`cut "${name}": not found inside ${selector}: ${key} (${sel})`);
+        const [sx, sy] = await page.evaluate(() => [scrollX, scrollY]);
+        framed[key] = [r.x + sx - clip.x, r.y + sy - clip.y, r.width, r.height].map((v) => Math.round(v * 100) / 100);
+      }
       const measured = await el.evaluate((root, { parts, clip }) => {
         const out = {}, missing = [];
         const measure = (key, box) => { const r = box.getBoundingClientRect(); out[key] = [r.x + scrollX - clip.x, r.y + scrollY - clip.y, r.width, r.height].map((v) => Math.round(v * 100) / 100); };
@@ -114,18 +125,24 @@ async function cutParts() {
           measure(key, box);
         }
         return { out, missing };
-      }, { parts, clip });
+      }, { parts: Object.fromEntries(Object.entries(parts).filter(([, sel]) => !sel.includes(" >> "))), clip });
       if (measured.missing.length) throw new Error(`cut "${name}": not found inside ${selector}: ${measured.missing.join(", ")}`);
-      boxes[name] = { w: clip.width, h: clip.height, dpr, ...measured.out };
+      boxes[name] = { w: clip.width, h: clip.height, dpr, ...measured.out, ...framed };
       for (const f of await page.evaluate(() => [...document.styleSheets].flatMap((s) => { try { return [...s.cssRules]; } catch { return []; } }).filter((r) => r instanceof CSSFontFaceRule).map((r) => ({ css: r.cssText, base: r.parentStyleSheet.href ?? location.href })))) faces.set(f.css, f);
     };
+    /** Where each letter of `text` ends in a field, for a typing shot: { x, y, ends }, from the field's corner. */
+    const letters = (selector, text) => page.locator(selector).first().evaluate((el, s) => {
+      const c = getComputedStyle(el), g = document.createElement("canvas").getContext("2d");
+      g.font = `${c.fontStyle} ${c.fontWeight} ${c.fontSize} ${c.fontFamily}`;
+      if (c.letterSpacing !== "normal") g.letterSpacing = c.letterSpacing;
+      return { x: parseFloat(c.paddingLeft) + parseFloat(c.borderLeftWidth), y: parseFloat(c.paddingTop) + parseFloat(c.borderTopWidth), ends: [...s].map((_, i) => g.measureText([...s].slice(0, i + 1).join("")).width) };
+    }, text);
     try {
-      await film.default({ page, open, cut, boxes, step: (s) => runStep(page, s) });
+      await film.default({ page, open, cut, boxes, letters, step: (s) => runStep(page, s) });
     } catch (e) {
       // A dead click shows up later as a missing element, so say what the page and the server were complaining about.
-      const log = path.join(workDir, "server.log"), tail = fs.existsSync(log) ? fs.readFileSync(log, "utf8").split("\n").filter(Boolean).slice(-12).join("\n") : "";
       stopServer(server);
-      fail(`${e.message}\n\nPage errors:\n${[...trouble].slice(-8).join("\n") || "(none)"}\n\nEnd of .shipshape/server.log:\n${tail}`);
+      fail(`${e.message}\n\nPage errors:\n${[...trouble].slice(-8).join("\n") || "(none)"}\n\nEnd of .shipshape/server.log:\n${serverLog()}`);
     }
     if (trouble.size) result.pageErrors = [...trouble].slice(0, 8);
     await page.waitForTimeout(200);
@@ -211,6 +228,7 @@ async function sheet() {
     if (!close) {
       const samples = await inParallel(browser, Math.round(dur * 10) + 1, sample(dur));
       result.warnings.push(...filmChecks(samples, dur));
+      result.note = "These checks miss most mistakes. Look at sheet.jpg, then at each change of shot with --from/--to, even when there are no warnings.";
     }
   } finally {
     await browser.close();
