@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { planCamera, cameraAt, cursorAt, captionAt, zoomFor, stageTransform } from "./demo.mjs";
+import { planCamera, cameraAt, cursorAt, tapAt, captionAt, zoomFor, stageTransform } from "./demo.mjs";
 
 const view = { width: 1280, height: 800 };
 const btn = (x, y) => ({ x, y, width: 120, height: 36 });
@@ -120,4 +120,14 @@ test("plain clicks and hovers don't zoom on their own, and a long run of clicks 
   assert.deepEqual(zoomTimes(planCamera([click(3), click(9)], view, { end: 14 })), []);
   const run = Array.from({ length: 10 }, (_, i) => click(3 + i * 1.5, { captioned: true }));
   assert.equal(cameraAt(planCamera(run, view, { end: 25 }), 10).z, 1);
+});
+
+test("a fingertip shows only around a tap, and never for a hover", () => {
+  const evs = [click(3), click(6, { click: false, hover: true })];
+  assert.equal(tapAt(evs, 2.5), null);
+  const at = tapAt(evs, 3.1);
+  assert.deepEqual([at.x, at.y, at.opacity], [160, 118, 1]);
+  assert.ok(at.ripple > 0);
+  assert.equal(tapAt(evs, 4), null);
+  assert.equal(tapAt(evs, 6.1), null);
 });

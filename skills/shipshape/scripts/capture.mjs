@@ -20,7 +20,7 @@ import path from "node:path";
 import net from "node:net";
 import { scanText } from "./privacy.mjs";
 import { accentFromColors, accentFromPixels, backdrop, chrome } from "./look.mjs";
-import { planCamera, cameraAt, cursorAt, captionAt, stageTransform } from "./demo.mjs";
+import { planCamera, cameraAt, cursorAt, tapAt, captionAt, stageTransform } from "./demo.mjs";
 
 const args = process.argv.slice(2);
 const flag = (name) => args.find((a) => a === `--${name}` || a.startsWith(`--${name}=`));
@@ -651,8 +651,8 @@ const STAGE_FPS = 30;
 
 /**
  * Re-renders the recording on a stage: the app in a window on the hero's backdrop, a camera that zooms
- * in where each action lands and eases back out, a cursor that glides to each target and ripples on
- * clicks, and the flow's captions. Writes one JPEG per 1/30 s; frames that don't change are copied.
+ * in on the moments that matter and eases back out, a cursor that glides to each target and ripples on
+ * clicks (a fingertip that shows up for each tap on phones), and the flow's captions. Writes one JPEG per 1/30 s; frames that don't change are copied.
  */
 async function composeDemo(browser, { frames, events, urls, t0, endAt, size, scale, framesDir }) {
   const phone = size.width < 600;
@@ -696,13 +696,15 @@ async function composeDemo(browser, { frames, events, urls, t0, endAt, size, sca
   #cur{position:absolute;left:0;top:0;width:${Math.round((phone ? 18 : 24) * k)}px;transform-origin:0 0;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
   #rip{position:absolute;left:0;top:0;border-radius:50%;border:2px solid rgba(255,255,255,.95);background:rgba(255,255,255,.28);
        box-shadow:0 0 0 1px rgba(0,0,0,.25);opacity:0}
+  #tap{position:absolute;left:0;top:0;width:${Math.round(38 * k)}px;height:${Math.round(38 * k)}px;border-radius:50%;box-sizing:border-box;
+       background:rgba(150,150,160,.5);border:2px solid rgba(255,255,255,.9);box-shadow:0 2px 10px rgba(0,0,0,.35);opacity:0}
   #cap{position:absolute;left:50%;bottom:${Math.round(capSpace ? (pad + capSpace) / 2 - (phone ? 17 : 24) : pad * 0.42)}px;transform:translateX(-50%);padding:${phone ? "8px 16px" : "12px 28px"};
        border-radius:999px;background:rgba(12,12,14,.84);color:#fff;border:1px solid rgba(255,255,255,.14);
        font:600 ${phone ? 16 : 27}px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:-.01em;white-space:nowrap;
        box-shadow:0 10px 30px rgba(0,0,0,.35);opacity:0}
   </style>
   <div id="wrap"><div id="win"><div class="bar"><span class="dot" style="background:#ff5f57"></span><span class="dot" style="background:#febc2e"></span><span class="dot" style="background:#28c840"></span><div id="url"></div></div><img id="shot"></div>
-  <div id="rip"></div>
+  <div id="rip"></div><div id="tap"></div>
   <svg id="cur" viewBox="0 0 14 21"><path d="M1 1v16.2l4.1-3.9 2.9 6.6 2.6-1.1-2.8-6.5h5.6z" fill="#fff" stroke="#111" stroke-width="1.2" stroke-linejoin="round"/></svg></div>
   <div id="cap"></div>
   <script>
@@ -714,9 +716,13 @@ async function composeDemo(browser, { frames, events, urls, t0, endAt, size, sca
     const c = s.cursor;
     $("cur").style.opacity = c ? c.opacity : 0;
     if (c) $("cur").style.transform = "translate(" + c.x + "px," + c.y + "px) scale(" + (c.press ? 0.86 : 1) + ")";
-    const r = c && c.ripple !== null ? c.ripple : null;
+    const f = s.tap, half = ${Math.round(38 * k) / 2};
+    $("tap").style.opacity = f ? f.opacity : 0;
+    if (f) $("tap").style.transform = "translate(" + (f.x - half) + "px," + (f.y - half) + "px) scale(" + f.scale + ")";
+    const p = c || f;
+    const r = p ? p.ripple : null;
     $("rip").style.opacity = r === null ? 0 : 0.95 * (1 - r);
-    if (r !== null) { const d = (14 + 40 * r) * ${k}; $("rip").style.width = $("rip").style.height = d + "px"; $("rip").style.transform = "translate(" + (c.x - d / 2) + "px," + (c.y - d / 2) + "px)"; }
+    if (r !== null) { const d = (${phone ? "36 + 34" : "14 + 40"} * r) * ${k}; $("rip").style.width = $("rip").style.height = d + "px"; $("rip").style.transform = "translate(" + (p.x - d / 2) + "px," + (p.y - d / 2) + "px)"; }
     $("cap").style.opacity = s.cap ? s.cap.opacity : 0;
     if (s.cap) $("cap").textContent = s.cap.text;
   };
@@ -733,11 +739,13 @@ async function composeDemo(browser, { frames, events, urls, t0, endAt, size, sca
     while (fi + 1 < frames.length && frames[fi + 1].t - t0 <= t) fi++;
     const cam = cameraAt(keys, t);
     const { tx, ty, z } = stageTransform(cam, stage, toStage);
-    const cur = cursorAt(events, t, size);
+    const cur = phone ? null : cursorAt(events, t, size); // a mouse pointer makes no sense on a phone
+    const touch = phone ? tapAt(events, t) : null;
     const cursor = cur && { ...toStage(cur), opacity: cur.opacity, ripple: cur.ripple, press: cur.press };
     const url = host(urls.findLast((u) => u.t <= t)?.url ?? urls[0]?.url ?? baseUrl);
     const state = { src: path.basename(frames[fi].file), tx: +tx.toFixed(2), ty: +ty.toFixed(2), z: +z.toFixed(4), url,
       cursor: cursor && { x: +cursor.x.toFixed(1), y: +cursor.y.toFixed(1), opacity: +cursor.opacity.toFixed(2), ripple: cursor.ripple === null ? null : +cursor.ripple.toFixed(2), press: cursor.press },
+      tap: touch && { x: +toStage(touch).x.toFixed(1), y: +toStage(touch).y.toFixed(1), opacity: +touch.opacity.toFixed(2), scale: +touch.scale.toFixed(3), ripple: touch.ripple === null ? null : +touch.ripple.toFixed(2) },
       cap: (() => { const c = captionAt(events, t, duration); return c && { text: c.text, opacity: +c.opacity.toFixed(2) }; })() };
     const file = path.join(outDir2, `c${String(i).padStart(5, "0")}.jpg`);
     const key = JSON.stringify(state);

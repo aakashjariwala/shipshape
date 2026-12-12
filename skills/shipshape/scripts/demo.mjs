@@ -139,6 +139,20 @@ export function cursorAt(events, t, view) {
   return { ...pos, opacity, ripple: hit ? (t - hit.t) / 0.5 : null, press: hit && t < hit.t + 0.12 ? 1 : 0 };
 }
 
+/**
+ * Phones have no mouse: a fingertip shows up where a tap lands, presses, and lifts off. Null between
+ * taps (and for hovers, which don't exist on touch). `scale` is the fingertip's size, 1 at rest.
+ */
+export function tapAt(events, t) {
+  const IN = 0.28, OFF = 0.5;
+  const hit = events.findLast((e) => e.kind === "target" && e.box && !e.hover && t >= e.t - IN && t < e.t + OFF);
+  if (!hit) return null;
+  const d = t - hit.t;
+  const opacity = d < 0 ? ease((d + IN) / IN) : d < 0.2 ? 1 : 1 - ease((d - 0.2) / (OFF - 0.2));
+  const scale = d < 0 ? lerp(1.35, 0.9, ease((d + IN) / IN)) : lerp(0.9, 1, Math.min(1, d / 0.2));
+  return { ...center(hit.box), opacity, scale, ripple: d >= 0 ? d / OFF : null };
+}
+
 /** The caption showing at time t, with its fade, or null. */
 export function captionAt(events, t, end) {
   const caps = events.filter((e) => e.kind === "caption");
