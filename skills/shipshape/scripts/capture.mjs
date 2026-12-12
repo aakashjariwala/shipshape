@@ -51,7 +51,7 @@ const theme = {
 let frame = chrome(colorScheme);
 let stageBg = theme.background ?? null; // set in frameImages once the accent is known
 const result = { outDir: rel(outDir), files: [], warnings: [], privacy: [] };
-const { urlFor, prepareContext, startServer, stopServer, runStep, scanPage } = createApp({ cfg, repoRoot, workDir, baseUrl, result, fail });
+const { urlFor, prepareContext, startServer, stopServer, runStep, scanPage, errorPage, serverLog } = createApp({ cfg, repoRoot, workDir, baseUrl, result, fail });
 const allPages = cfg.pages ?? [{ name: "home", path: "/" }];
 const pagesToTake = only ? allPages.filter((p) => only.includes(p.name)) : allPages;
 if (only && pagesToTake.length !== only.length) fail(`--only names a page that isn't in the config: ${only.filter((n) => !allPages.some((p) => p.name === n)).join(", ")}`);
@@ -80,13 +80,17 @@ async function capturePages(browser) {
       if (kind === "desktop" && p.desktop === false) continue;
       const page = await ctx.newPage();
       const res = await page.goto(urlFor(p.path, p.baseUrl), { waitUntil: "networkidle", timeout: 90_000 });
+      const where = `${p.name} (${kind}, ${p.path})`, broken = p.before?.length ? await errorPage(page, res, 500) : null;
+      if (broken) throw new Error(`${where}: the app answered ${broken}. End of .shipshape/server.log:\n${serverLog()}`);
       if (p.waitFor) {
-        await page.waitForSelector(p.waitFor, { timeout: 30_000 }).catch((e) => {
-          throw new Error(`${p.name} (${kind}, ${p.path}): waitFor "${p.waitFor}" never became visible. ` +
+        await page.waitForSelector(p.waitFor, { timeout: (await errorPage(page, res)) ? 2000 : 30_000 }).catch(async (e) => {
+          const error = await errorPage(page, res);
+          if (error) throw new Error(`${where}: the app answered ${error}, so waitFor "${p.waitFor}" never showed. End of .shipshape/server.log:\n${serverLog()}`);
+          throw new Error(`${where}: waitFor "${p.waitFor}" never became visible. ` +
             `Check the selector or drop waitFor and use settleMs.\n${e.message}`);
         });
       }
-      for (const step of p.before ?? []) await runStep(page, step);
+      for (const step of p.before ?? []) await runStep(page, step).catch((e) => { throw new Error(`${where}, before: ${e.message}`); });
       await page.waitForTimeout(p.settleMs ?? 1200);
       const file = path.join(rawDir, `${p.name}-${kind}.png`);
       // A debug page is never saved: it prints environment details (paths, usernames, emails).

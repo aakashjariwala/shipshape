@@ -25,14 +25,19 @@ Write `.shipshape/film/cuts.mjs` (see `templates/film/cuts.example.mjs`) and run
 - `open(path, waitFor)`: go to a page and let it settle.
 - `cut(name, selector, { key: selector inside it }, { pad, keepMouse })`: screenshot one element. The inner selectors are measured: `BOX.name.key` is `[x, y, w, h]` in app pixels.
   `"text=flow 71"` as an inner selector measures just those words inside a longer line. Don't name a part `w`, `h` or `dpr`.
+  `"iframe >> li:last-child"` reaches into a frame, like a live preview.
+- `letters(selector, text)`: where each typed letter ends, for a typing shot.
 - `page` (Playwright) and `step({...})` (the same steps as `flow`) to click and type between cuts.
+
+Don't know the selectors yet? Make the first run a look around: `cut` each page's whole `main` and `console.log` what you need from `page`. The real screens often change the shot plan, and that's fine.
 
 Then:
 - Cut **small**: a card, a row, a button, one line of text, not a page. Anything that moves by itself needs its own cutout or box.
-- Use a narrow `viewport` (390–700) so pieces are dense; `page.setViewportSize` changes it between cuts. Set `dpr` above the largest scale you'll show a piece at: 6 for most films, 8 if a small label is the payoff.
+- Use a narrow `viewport` (390–700) so pieces are dense; `page.setViewportSize` changes it between cuts. A narrow screen can also rearrange the app (a panel over the button you need), so do the clicking at a normal width if a click times out. Set `dpr` above the largest scale you'll show a piece at: 6 for most films, 8 if a small label is the payoff.
 - Cut the same element before and after each change.
 - A cutout brings its background with it. Where a card is a slightly different shade from the stage, either show the whole card, or flatten it before cutting (`page.addStyleTag` to make the card's background the page's color). On light pages `mix-blend-mode: multiply` also hides white boxes.
 - Read the warnings. "Identical" cutouts mean a click did nothing.
+- Check the edges in `parts.png`: `pad` also brings in slices of whatever sits next to the element.
 - Make data-changing steps repeatable: `setup` can reset a throwaway database before the server starts.
 - Sample dates are often relative to today, so cutting again next week can change the numbers. Read text and values from the new cutouts; don't hard-code them.
 - A paid or external service can be answered with `page.route`. Say in your report that it was.

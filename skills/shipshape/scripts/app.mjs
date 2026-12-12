@@ -108,28 +108,49 @@ export function createApp({ cfg, repoRoot, workDir, baseUrl, result, fail }) {
 
   // -------------------------------------------------------------- steps
 
+  /** Run one step. A failure says which step it was (never what it typed: that can be a password). */
   async function runStep(page, s) {
+    try {
+      await doStep(page, s);
+    } catch (e) {
+      if (e.isStep) throw e;
+      const what = Object.keys(s)[0], target = Array.isArray(s[what]) ? s[what][0] : s[what];
+      throw Object.assign(new Error(`step ${what} "${target}" failed on ${page.url()}: ${e.message.split("\n")[0]}`), { isStep: true });
+    }
+  }
+
+  async function doStep(page, s) {
+    // The first match that's showing: pages often hold a hidden copy of the same link, like a closed phone menu.
+    const seen = (sel) => page.locator(sel).filter({ visible: true }).first();
     if (s.if) {
       // Conditional steps, e.g. log in only when the login form is showing.
-      const shown = await page.locator(s.if).first().isVisible({ timeout: 2000 }).catch(() => false);
+      const shown = await seen(s.if).isVisible().catch(() => false);
       if (shown) for (const t of s.then ?? []) await runStep(page, t);
       return;
     }
     if (s.goto) await page.goto(urlFor(s.goto), { waitUntil: "networkidle", timeout: 90_000 });
     else if (s.wait) await page.waitForTimeout(s.wait);
-    else if (s.click) await page.locator(s.click).first().click();
-    else if (s.hover) await page.locator(s.hover).first().hover();
-    else if (s.type) await page.locator(s.type[0]).first().pressSequentially(s.type[1], { delay: 60 });
+    else if (s.click) await seen(s.click).click();
+    else if (s.hover) await seen(s.hover).hover();
+    else if (s.type) await seen(s.type[0]).pressSequentially(s.type[1], { delay: 60 });
     else if (s.select) await page.locator(s.select[0]).first().selectOption(s.select[1]);
-    else if (s.fill) await page.locator(s.fill[0]).first().fill(s.fill[1]);
+    else if (s.fill) await seen(s.fill[0]).fill(s.fill[1]);
     else if (s.upload) await page.locator(s.upload[0]).first().setInputFiles(path.resolve(repoRoot, s.upload[1]));
     else if (s.press) await page.keyboard.press(s.press);
     else if (s.scroll !== undefined) await smoothScroll(page, s.scroll, s.duration ?? 1200);
     else if (s.scrollTo) {
-      // Put the element near the top of the view (offset = px of space above it).
-      await page.locator(s.scrollTo).first().evaluate((el, offset) => {
-        window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - offset, behavior: "instant" });
+      // Put the element near the top of the view (offset = px of space above it). Admin screens often scroll
+      // inside a box instead of the window, so scroll every scrollable box around it, then the window.
+      const reached = await page.locator(s.scrollTo).first().evaluate((el, offset) => {
+        const top = () => el.getBoundingClientRect().top;
+        for (let box = el.parentElement; box && box !== document.body && box !== document.documentElement; box = box.parentElement) {
+          if (!/auto|scroll|overlay/.test(getComputedStyle(box).overflowY) || box.scrollHeight <= box.clientHeight) continue;
+          box.scrollTo({ top: box.scrollTop + top() - Math.max(0, box.getBoundingClientRect().top) - offset, behavior: "instant" });
+        }
+        window.scrollTo({ top: top() + window.scrollY - offset, behavior: "instant" });
+        return top() > -el.getBoundingClientRect().height && top() < innerHeight;
       }, s.offset ?? 80);
+      if (!reached) result.warnings.push(`scrollTo "${s.scrollTo}" on ${page.url()} didn't bring it into view. Check the image.`);
     }
     if (s.after) await page.waitForTimeout(s.after);
   }
@@ -155,6 +176,20 @@ export function createApp({ cfg, repoRoot, workDir, baseUrl, result, fail }) {
     }
   }
 
+  /** What a page that answered with an error says, so a 500 isn't reported as a missing element. Null when it's fine. */
+  async function errorPage(page, res, from = 400) {
+    if (!res || res.status() < from) return null;
+    // Title only: a debug page's body prints paths, settings and emails.
+    return `HTTP ${res.status()}${await page.title().then((t) => t.trim() && ` ("${t.trim().replace(/\s+/g, " ").slice(0, 140)}")`).catch(() => "")}`;
+  }
+
+  /** The end of the server's log, without the lines about requests that worked. */
+  function serverLog(lines = 15) {
+    const file = path.join(workDir, "server.log");
+    if (!fs.existsSync(file)) return "";
+    return fs.readFileSync(file, "utf8").replace(/\x1b\[[0-9;]*m/g, "").split("\n").filter((l) => l.trim() && !/\b(GET|HEAD|POST)\s+\S+.*\s[23]\d\d\b/.test(l)).slice(-lines).join("\n");
+  }
+
   /** Personal data in what the page shows (see privacy.mjs). cfg.privacy.allow lists text that's fine to show. */
   async function scanPage(page, where) {
     const text = (await page.innerText("body").catch(() => "")) ?? "";
@@ -163,7 +198,7 @@ export function createApp({ cfg, repoRoot, workDir, baseUrl, result, fail }) {
     }
   }
 
-  return { urlFor, prepareContext, startServer, stopServer, runStep, scanPage };
+  return { urlFor, prepareContext, startServer, stopServer, runStep, scanPage, errorPage, serverLog };
 }
 
 export function findFfmpeg() {
