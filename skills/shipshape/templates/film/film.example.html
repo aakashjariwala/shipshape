@@ -1,0 +1,105 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- Example: an 11-second film of Miguel Grinberg's Flask microblog. Copy the structure, not the layout: another app
+     needs its own shots, colors, type and moves.
+     Say something → Everyone sees it → Read it in English → Follow along.
+     What carries through: the typed line flies into the feed, the feed scrolls to one post, and that post's avatar
+     becomes the profile picture. -->
+<link rel="stylesheet" href="parts/fonts.css">
+<style>
+  * { box-sizing: border-box; margin: 0 }
+  body { width: 1920px; height: 1080px; overflow: hidden; color: #16191d; font-family: -apple-system, system-ui, sans-serif } /* the app's own font */
+  #bg, #stage { position: absolute; inset: 0; overflow: hidden }
+  #stage > * { position: absolute; left: 0; top: 0; transform-origin: 0 0 }
+  .tint { mix-blend-mode: multiply } /* white cutouts take on the color behind them */
+  .h { font-size: 146px; font-weight: 700; letter-spacing: -.045em; line-height: 1.05; white-space: nowrap }
+  .h span { display: inline-block; margin-right: .23em }
+  #caret { width: 5px; height: 66px; background: #16191d; border-radius: 3px }
+</style>
+<div id="bg"></div>
+<div id="stage">
+  <div id="say"></div><div id="feed" class="tint"></div><div id="hero" class="tint"></div><div id="prof" class="tint"></div><div id="btns"></div>
+  <div id="ava" class="tint"></div><div id="fly" class="tint"></div><div id="caret"></div>
+  <div id="h1" class="h"></div><div id="h2" class="h"></div><div id="h3" class="h"></div><div id="h4" class="h"></div>
+</div>
+<script src="parts/boxes.js"></script>
+<script src="kit.js"></script>
+<script>
+const DUR = 10.8; // seconds
+const L = 140, add = (parent, p) => ($(parent).append(p), p);
+headline("h1", "Say something."); headline("h2", "Everyone sees it."); headline("h3", "Read it in English."); headline("h4", "Follow along.");
+
+// 1. The composer. Typing: the empty box slides back off the filled one, letter by letter.
+const S1 = 3.06, Y1 = 506, box = BOX.say.box, text = BOX.say.text;
+const filled = add("say", piece("say", box, S1, { pad: 5, r: 9 }));
+const empty = add("say", piece("say-empty", [box[0] + 8, box[1] + 5, box[2] - 24, 28], S1));
+const submit = add("say", piece("say", BOX.say.btn, S1, { r: 6 }));
+submit.style.transformOrigin = "50% 50%";
+
+// 2. The feed. The typed line is its own piece, so it can fly from the composer into the first row.
+const S2 = 2.5, Y2 = 300, ROW = 87 * S2, body = BOX["post-demo"].body;
+const rows = ["demo", "maya", "leo", "ines"].map((w) => add("feed", piece(`post-${w}`, [0, 0, 536, 87], S2)));
+const cover = document.createElement("div"); // hides the line in the row until the flying one lands on it
+Object.assign(cover.style, { position: "absolute", left: 92 * S2 + "px", top: 32 * S2 + "px", width: 250 * S2 + "px", height: 24 * S2 + "px", background: "#fff" });
+rows[0].append(cover);
+const fly = add("fly", piece("post-demo", [body[0] - 1, body[1] - 2, body[2] + 3, 23], S1));
+
+// 3. One post from that feed, up close.
+const S3 = 3.75, Y3 = 486, post = BOX["post-tomas"], line = [post.body[0] - 1, post.body[1] - 2, post.body[2] + 3, 23], below = [post.link[0] - 1, post.link[1] - 2];
+const byline = add("hero", piece("post-tomas", [92, 0, 440, 33], S3)), original = add("hero", piece("post-tomas", line, S3));
+const link = add("hero", piece("post-tomas", [...below, post.link[2] + 3, 24], S3)), english = add("hero", piece("post-tomas-en", [...below, BOX["post-tomas-en"].text[2] + 4, 24], S3));
+link.style.transformOrigin = "0 50%";
+
+// 4. Their profile: the picture at one scale, the words larger, so the follower count is what you see.
+const S4 = 2.7, ST = 3.3, Y4 = 312, user = BOX.user;
+const avatar = add("ava", piece("user", user.img, S4));
+const about = [[0, 52, 0], [52, 52, 52], [164, 40, 104]].map(([y, h, to]) => ({ p: add("prof", piece("user", [279, y, 257, h], ST)), to }));
+const followers1 = add("prof", piece("user-followed", [279, 164, 257, 40], ST));
+const follow = add("btns", piece("user", user.btn, ST, { r: 6 })), unfollow = add("btns", piece("user-followed", BOX["user-followed"].btn, ST, { r: 6 }));
+followers1.style.transformOrigin = follow.style.transformOrigin = unfollow.style.transformOrigin = "0 50%";
+
+function render(t) {
+  // The loop: shot 4 leaves at 10.0, shot 1 is back by 10.75. At t = 0 it's already on screen, so the first frame reads.
+  const late = t > 9, end = inn(P(t, 10, .34)), back = out(P(t, 10.3, .45));
+  const tint = late ? 1 - P(t, 10, .5) : P(t, 4.2, .9);
+  $("bg").style.background = `rgb(${[232, 244, 240].map((c) => Math.round(mix(255, c, tint)))})`;
+
+  // 1
+  const gone = inn(P(t, 2.02, .3)), on = late ? back : 1 - gone;
+  opener("h1", t, 2.02, 10.3, L, 214);
+  at($("say"), 0, 0, on); // fade the group, so nothing underneath shows through
+  const typed = late ? 0 : Math.floor(cl((t - .4) / 1.15) * text.ends.length), X = text.x + (typed ? text.ends[typed - 1] : 0);
+  at(filled, L - 5 * S1, Y1 - 5 * S1, t >= 1.98 && !late ? 1 - P(t, 1.98, .12) : 1);
+  at(empty, L + 8 * S1, Y1 + 5 * S1);
+  empty.style.clipPath = `inset(0 0 0 ${(X - 7.5) * S1}px)`;
+  at($("caret"), L + X * S1 + 3, Y1 + 10 * S1 - 4, late ? back : (1 - P(t, 1.85, .12)) * ((typed && typed < text.ends.length) || t % 1 < .55 ? 1 : 0));
+  at(submit, L, Y1 + 78 * S1, 1, 1 - bump(P(t, 1.74, .26)) * .07);
+
+  // 2
+  words("h2", t, 2.3, 4.1, L, 92);
+  const land = io(P(t, 1.98, .8)), scroll = io(P(t, 4.1, 1)), up = scroll * (Y2 + 4 * ROW - Y3);
+  rows.forEach((r, i) => { const q = out(P(t, 2.4 + i * .09, .75)); at(r, L, Y2 + i * ROW + (i ? (1 - q) * 110 : 0) - up, t > 5.2 ? 0 : q * (1 - P(t, 4.34 + i * .03, .24))); });
+  at(fly, mix(L + (text.x - 1) * S1, L + (body[0] - 1) * S2, land), mix(Y1 + 8.2 * S1, Y2 + (body[1] - 2) * S2, land) - up, t < 1.98 || t > 5.2 ? 0 : 1 - P(t, 4.34, .24), mix(1, S2 / S1, land));
+
+  // 3: the next row of the same feed, growing as it scrolls up
+  words("h3", t, 4.86, 7, L, 190);
+  const grow = mix(S2 / S3, 1, scroll), y3 = mix(Y2 + 4 * ROW, Y3, scroll), read = io(P(t, 5.85, .75));
+  at($("hero"), L, y3, t < 4.1 ? 0 : 1 - inn(P(t, 7, .3)), grow);
+  at(byline, 92 * S3, 0);
+  at(original, line[0] * S3, line[1] * S3, mix(1, .42, out(P(t, 5.85, .5))));
+  at(link, below[0] * S3, below[1] * S3, 1 - P(t, 5.75, .18), 1 - bump(P(t, 5.55, .26)) * .06);
+  at(english, below[0] * S3, below[1] * S3, read > 0 ? 1 : 0);
+  english.style.clipPath = `inset(0 ${(1 - read) * 100}% 0 0)`;
+
+  // 4: the avatar carries over
+  const move = io(P(t, 7.02, .85)), size = 256 * S4;
+  at(avatar, mix(L + 8 * S3 * grow, L, move), mix(y3 + 8 * S3 * grow, Y4, move), t < 4.1 ? 0 : 1 - end, mix(70 * S3 * grow, size, move) / size);
+  words("h4", t, 7.55, 10, L, 92);
+  const x4 = L + 276 * S4, y4 = Y4 - 4, done = out(P(t, 8.86, .2)), press = 1 - bump(P(t, 8.72, .28)) * .07;
+  about.forEach(({ p, to }, i) => { const q = out(P(t, 7.6 + i * .09, .7)); at(p, x4, y4 + to * ST + (1 - q) * 46, q * (1 - end) * (i === 2 ? 1 - done : 1)); });
+  at(followers1, x4, y4 + 104 * ST, done * (1 - end), 1 + bump(P(t, 8.86, .4)) * .05);
+  const q = out(P(t, 7.96, .7)), yb = y4 + (user.btn[1] - 56) * ST + (1 - q) * 46;
+  at(follow, x4 + ST, yb, q * (1 - end) * (done < .5), press);
+  at(unfollow, x4 + ST, yb, (1 - end) * (done >= .5), press);
+}
+</script>

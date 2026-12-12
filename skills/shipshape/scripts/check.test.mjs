@@ -283,3 +283,10 @@ test("a private-key header used as a placeholder isn't a key", () => {
   assert.equal(json.safeToPublish, true);
   assert.equal(json.secrets[0].severity, "possible");
 });
+
+test("an animated WebP counts as a demo, a still one doesn't", () => {
+  const webp = (flag, second) => `RIFF....WEBPVP8X....${flag}.........${second}....`;
+  const run = (file) => item(check(makeRepo({ ...polished, "README.md": goodReadme.replace("demo.gif", "demo.webp"), "docs/readme/demo.webp": file })).json, "shows.demo").points;
+  assert.equal(run(webp("x", "ANIM")), 3);
+  assert.equal(run(webp("y", "VP8 ")), 0);
+});

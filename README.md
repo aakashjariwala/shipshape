@@ -2,7 +2,7 @@
 
 # Shipshape
 
-**A Claude Code skill that makes a repo portfolio-ready.** It runs your app with sample data, captures framed screenshots, a hero image, a social preview card and a demo GIF, writes a README that shows the project off, and checks that nothing personal or secret goes public with it.
+**A Claude Code skill that makes a repo portfolio-ready.** It runs your app with sample data, captures framed screenshots, a hero image, a social preview card and a short demo film, writes a README that shows the project off, and checks that nothing personal or secret goes public with it.
 
 [![Test](https://github.com/aakashjariwala/shipshape/actions/workflows/test.yml/badge.svg)](https://github.com/aakashjariwala/shipshape/actions/workflows/test.yml)
 
@@ -40,7 +40,7 @@ It has also run on my six college projects, in stacks a long way from Next.js: R
 ## What you get
 
 - **Real screenshots, not mockups.** Playwright drives your app on desktop and phone, then puts each shot in a browser or phone frame that matches the page, light or dark. The hero image and social card sit on a deep shade of your app's own color, read from its buttons and nav bar, so your repos don't all share one gradient.
-- **A demo GIF** of the main flow, and an MP4 for LinkedIn or X.
+- **A short demo film**, not a screen recording: 3 or 4 shots planned around what your app does, made from sharp pieces of its real UI, with a headline for each. It plays in the README as an animated WebP and comes as a 1080p MP4 for LinkedIn or X. Apps that don't suit one get a plain recording as a GIF.
 - **A social preview card** (1280×640) for when the repo link gets shared.
 - **A README** with a pitch, features next to their screenshots, an architecture diagram, setup steps and an env var table, each claim checked against the code. The diagram is drawn from Mermaid as light and dark SVGs in your app's color, so GitHub shows it without its pan and zoom controls.
 - **An honest score (0–100)** before and after, in five areas of 20: first impression, shows the work, easy to run, engineering, and depth. The script measures what it can (about 60 points) and Claude grades the rest against a written guide, citing evidence for each grade. You see how you compare with [pinned benchmark repos](skills/shipshape/benchmarks.json) and the three changes worth the most points. A README run usually lands a repo in the 70s or low 80s. Past that takes tests, CI and the reasons behind the build.
@@ -95,7 +95,7 @@ git clone https://github.com/aakashjariwala/shipshape.git ~/Code/shipshape
 ln -s ~/Code/shipshape/skills/shipshape ~/.claude/skills/shipshape
 ```
 
-Needs Node 20+, git, and `ffmpeg` for the GIF (`brew install ffmpeg` on macOS, `sudo apt install ffmpeg` on Debian or Ubuntu). The GitHub CLI (`gh`, signed in) is optional: without it the score skips the GitHub settings.
+Needs Node 20+, git, and `ffmpeg` for the MP4 and GIF (`brew install ffmpeg` on macOS, `sudo apt install ffmpeg` on Debian or Ubuntu). The GitHub CLI (`gh`, signed in) is optional: without it the score skips the GitHub settings.
 
 The first run installs Playwright, headless Chromium and Mermaid (about 360 MB) into the skill folder. To set up ahead of time, or to see what's missing:
 
@@ -114,6 +114,7 @@ node skills/shipshape/scripts/check.mjs path/to/repo                    # safety
 node skills/shipshape/scripts/check.mjs path/to/repo --review r.json    # with Claude's grades: full score, advice
 node skills/shipshape/scripts/capture.mjs .shipshape/capture.json       # screenshots, GIF, privacy scan
 node skills/shipshape/scripts/capture.mjs .shipshape/capture.json --only=home --no-demo   # retake one page
+node skills/shipshape/scripts/film.mjs cut|sheet|render                  # the demo film: cut UI pieces, check it, render it
 node skills/shipshape/scripts/diagram.mjs docs/readme/architecture.mmd  # draw the diagram as light and dark SVGs
 node skills/shipshape/scripts/ci.mjs path/to/repo --run --write         # try the checks, write a CI workflow
 node skills/shipshape/scripts/showcase.mjs path/to/repo                 # check a case study before it goes on your portfolio
@@ -123,7 +124,7 @@ node skills/shipshape/scripts/showcase.mjs path/to/repo                 # check 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/architecture-dark.svg">
-  <img src="docs/architecture-light.svg" alt="How the parts connect: SKILL.md, the steps Claude follows, drives check.mjs (score and secret scan), the capture config, the README on a new branch, diagram.mjs, ci.mjs and showcase.mjs. The capture config feeds capture.mjs (Playwright and ffmpeg), which runs privacy.mjs on every page and writes the frames, hero, GIF and social card to docs/readme/.">
+  <img src="docs/architecture-light.svg" alt="How the parts connect: SKILL.md, the steps Claude follows, drives check.mjs (score and secret scan), the capture config, the README on a new branch, diagram.mjs, ci.mjs and showcase.mjs. The capture config feeds capture.mjs (screenshots, Playwright and ffmpeg) and film.mjs (the demo film), which both run privacy.mjs on every page and write the frames, hero, social card and film to docs/readme/.">
 </picture>
 
 <sub>Drawn by `diagram.mjs` from [`docs/architecture.mmd`](docs/architecture.mmd).</sub>
@@ -131,10 +132,11 @@ node skills/shipshape/scripts/showcase.mjs path/to/repo                 # check 
 - **`SKILL.md`** is the playbook: preflight, check the repo, understand the project, plan the capture and check the plan with you, capture and look at every image, write the README, fix the cheap stuff, deliver on a branch, then improve itself.
 - **`check.mjs`** scores the repo in five areas, takes Claude's grades for the judgment calls (`--review`), compares the result with `benchmarks.json` and lists the changes worth the most points. It also scans the full git history for secrets (Anthropic, OpenAI, Stripe, AWS, GitHub, Supabase service-role keys and more), and knows which keys are meant for browser code. Read-only.
 - **`capture.mjs`** starts your app on a free port with env overrides that force sample data, screenshots each page on desktop (1440 wide, 2x) and phone (3x), hides dev overlays, frames everything, records the demo at 2x with each frame's real timing, and makes the GIF and MP4.
+- **`film.mjs`** makes the demo film. Claude follows [`FILM.md`](skills/shipshape/FILM.md) to plan the shots, cut pieces of the UI out of the running app at up to 6x, and write one HTML page that draws the film at any moment `t`. The script warns about headlines over other things, empty moments, long freezes, soft pieces and a loop that jumps, then renders the frames to WebP and MP4.
 - **`diagram.mjs`** draws a Mermaid diagram as two SVGs, for GitHub's light and dark themes, with rounded boxes and the app's color on the arrows, and prints the `<picture>` markup that shows the right one. **`look.mjs`** picks the app's color and the frame and diagram colors.
 - **`ci.mjs`** finds the repo's install, lint, type check, test and build commands (Node with npm, pnpm, yarn or bun; Python with pip, uv or Django; Java with Maven or Gradle; at the root or in app folders like `frontend/`), runs each in a fresh clone, and writes a workflow with the ones that pass. It never overwrites an existing workflow.
 - **`doctor.mjs`** checks the setup before a run (Node, Playwright, Chromium, ffmpeg, git, gh, uncommitted changes) and `--fix` installs the Playwright parts.
-- **`privacy.mjs`** is the screenshot scan. It, `check.mjs`, `ci.mjs`, `look.mjs` and `showcase.mjs` have tests (`npm test` in `skills/shipshape`).
+- **`privacy.mjs`** is the screenshot scan. It, `check.mjs`, `ci.mjs`, `film.mjs`, `look.mjs` and `showcase.mjs` have tests (`npm test` in `skills/shipshape`).
 - **`LESSONS.md`** is how it gets better with use. After each run, Claude fixes small, generic problems in the scripts or the playbook, and notes possible one-offs here. A lesson that comes up twice gets fixed for good. Changes land on a branch, like everything else.
 - **`templates/sample-mode/`** holds the in-memory Supabase client and the data skeleton the sample-mode recipe starts from.
 - **`evals/`** runs the capture on public repos it wasn't built for (Vite + Vue, a static Astro blog, a Flask app with a login), pinned to a commit: `evals/run.sh`. `evals/e2e.sh` runs the whole skill the way a new user meets it, in a headless Claude Code session with only the plugin loaded and pushing blocked; it has covered a Python CLI, an npm library, a Django site, an Expo app and a Chrome extension. `evals/benchmarks.sh` re-scores the benchmark repos (Excalidraw, Documenso, Uptime Kuma, create-t3-app, Novel, Screenity, Taxonomy) from their stored reviews.
