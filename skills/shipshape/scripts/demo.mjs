@@ -3,7 +3,8 @@
 // targets, and shows each step's caption. Pure functions of the recorded events, so they're testable.
 //
 // Events (times in seconds from the start of the recording, points in the app's CSS px):
-//   { t, end?, kind: "target", box: {x, y, width, height}, click: bool, zoom?: false }  a click, hover, type, fill or select
+//   { t, end?, kind: "target", box: {x, y, width, height}, click: bool }  a click, hover, type, fill or select;
+//       also typing / hover / captioned (bools, they rank the zooms) and zoom (the step's own true or false)
 //   { t, kind: "break" }                                             a goto or scroll: the camera pulls out
 //   { t, kind: "caption", text }                                     the caption from here on ("" hides it)
 
@@ -11,6 +12,10 @@ const MOVE = 0.9; // seconds each zoom in, zoom out or pan takes
 const HOLD = 0.5; // seconds the camera stays in after the last action of a group ends
 const GAP = 1.8; // actions closer than this share one zoom (the camera pans between them)
 const MIN_IN = 0.5; // a zoom that can't take at least this long is skipped rather than rushed
+const MAX_ZOOMS = 2; // zooms in one demo, or 1 when it's under SHORT seconds
+const SHORT = 10;
+const MAX_IN = 5; // actions later than this after the zoom-in don't keep the camera in
+const REST = 2.5; // seconds the camera stays out between two zooms
 
 // Sine ease: gentle start and stop, and half the top speed of a cubic, so moves never feel like a jump.
 export const ease = (u) => -(Math.cos(Math.PI * u) - 1) / 2;
@@ -29,13 +34,14 @@ export function zoomFor(box, view, maxZoom) {
 }
 
 /**
- * Camera keyframes [{t, z, x, y}]: z is the zoom, (x, y) the app point the camera centers on (CSS px).
- * The zoom-in lands as the first action happens; actions within GAP share one zoom level and the camera
- * pans between them; it eases out HOLD after the last one ends (a target's `end`, e.g. when typing
- * finishes), or before a goto or scroll. A zoom with no room to move calmly is skipped.
+ * The zooms worth making, as groups of nearby actions. Zooming on every click makes a demo tiring, so
+ * when steps are marked `zoom: true` only those zoom. Otherwise it picks one or two moments from the
+ * captioned steps and typing, with a rest in between. A plain click or hover never earns one.
  */
-export function planCamera(events, view, { maxZoom = 1.4, end = Infinity } = {}) {
-  const targets = events.filter((e) => e.kind === "target" && e.box && e.zoom !== false);
+function pickShots(events, view, { maxZoom, end }) {
+  const all = events.filter((e) => e.kind === "target" && e.box && e.zoom !== false);
+  const marked = all.filter((e) => e.zoom === true);
+  const targets = marked.length ? marked : all.filter((e) => e.typing || (e.captioned && !e.hover));
   const breaks = events.filter((e) => e.kind === "break").map((e) => e.t);
   const doneAt = (e) => e.end ?? e.t;
   const groups = [];
@@ -46,16 +52,41 @@ export function planCamera(events, view, { maxZoom = 1.4, end = Infinity } = {})
     if (g && !broken && e.t - doneAt(g.at(-1)) < GAP) g.push(e);
     else groups.push([e]);
   }
+  const shots = [];
+  for (const group of groups) {
+    const g = marked.length ? group : group.filter((e) => e.t - group[0].t <= MAX_IN);
+    const lastDone = Math.max(...g.map(doneAt));
+    const earliest = breaks.filter((b) => b <= g[0].t).at(-1) ?? 0;
+    const nextBreak = breaks.find((b) => b > lastDone) ?? Infinity;
+    const outStart = Math.min(lastDone + HOLD, nextBreak - MOVE, end - MOVE);
+    if (g[0].t - earliest < MIN_IN || outStart < g[0].t) continue; // no room to move calmly
+    const score = Math.max(...g.map((e) => (e.captioned ? 2 : 0) + (e.typing ? 2 : 0) + (e.click ? 1 : 0)));
+    shots.push({ g, earliest, outStart, score });
+  }
+  if (marked.length) return shots;
+  const room = end < SHORT ? 1 : MAX_ZOOMS;
+  const picked = [];
+  for (const s of [...shots].sort((x, y) => y.score - x.score || x.g[0].t - y.g[0].t)) {
+    if (picked.length === room) break;
+    const clear = (x, y) => y.g[0].t - MOVE - (x.outStart + MOVE) >= REST;
+    if (picked.every((p) => clear(p, s) || clear(s, p))) picked.push(s);
+  }
+  return picked.sort((x, y) => x.g[0].t - y.g[0].t);
+}
+
+/**
+ * Camera keyframes [{t, z, x, y}]: z is the zoom, (x, y) the app point the camera centers on (CSS px).
+ * The zoom-in lands as the first action happens; actions within GAP share one zoom level and the camera
+ * pans between them; it eases out HOLD after the last one ends (a target's `end`, e.g. when typing
+ * finishes), or before a goto or scroll. A zoom with no room to move calmly is skipped.
+ */
+export function planCamera(events, view, { maxZoom = 1.4, end = Infinity } = {}) {
   const keys = [{ t: 0, z: 1, x: view.width / 2, y: view.height / 2 }];
   let prevEnd = 0;
-  for (const g of groups) {
+  for (const { g, earliest, outStart } of pickShots(events, view, { maxZoom, end })) {
+    const inStart = Math.max(g[0].t - MOVE, prevEnd, earliest);
+    if (g[0].t - inStart < MIN_IN) continue;
     const z = Math.min(...g.map((e) => zoomFor(e.box, view, maxZoom)));
-    const lastDone = Math.max(...g.map(doneAt));
-    const prevBreak = breaks.filter((b) => b <= g[0].t).at(-1) ?? 0;
-    const nextBreak = breaks.find((b) => b > lastDone) ?? Infinity;
-    const inStart = Math.max(g[0].t - MOVE, prevEnd, prevBreak);
-    const outStart = Math.min(lastDone + HOLD, nextBreak - MOVE, end - MOVE);
-    if (g[0].t - inStart < MIN_IN || outStart < g[0].t) continue;
     const first = center(g[0].box);
     const shot = [{ t: inStart, z: 1, ...first }, { t: g[0].t, z, ...first }];
     for (const e of g.slice(1)) {

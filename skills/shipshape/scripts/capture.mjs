@@ -542,7 +542,7 @@ async function recordDemo(browser) {
     let box = await loc.boundingBox().catch(() => null);
     // Typing into a wide field: frame where the text appears (its left end), not the whole field.
     if (box && (s.type || s.fill) && box.width > 360) box = { ...box, width: 360 };
-    if (box) events.push({ t: since(), kind: "target", box, click: Boolean(s.click), ...(s.zoom === false && { zoom: false }) });
+    if (box) events.push({ t: since(), kind: "target", box, click: Boolean(s.click), typing: Boolean(s.type), hover: Boolean(s.hover), captioned: Boolean(s.caption), ...(s.zoom !== undefined && { zoom: s.zoom }) });
   };
   for (const [i, step] of cfg.flow.entries()) {
     const urlBefore = page.url();

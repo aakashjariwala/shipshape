@@ -40,7 +40,7 @@ It has also run on my six college projects, in stacks a long way from Next.js: R
 ## What you get
 
 - **Real screenshots, not mockups.** Playwright drives your app on desktop and phone, then puts each shot in a browser or phone frame that matches the page, light or dark. The hero image and social card sit on a deep shade of your app's own color, read from its buttons and nav bar, so your repos don't all share one gradient.
-- **A demo GIF** of the main flow that zooms in where each click lands, with a cursor and short captions, and an MP4 for LinkedIn or X.
+- **A demo GIF** of the main flow that zooms in on the moment that matters, with a cursor and short captions, and an MP4 for LinkedIn or X.
 - **A social preview card** (1280×640) for when the repo link gets shared.
 - **A README** with a pitch, features next to their screenshots, an architecture diagram, setup steps and an env var table, each claim checked against the code. The diagram is drawn from Mermaid as light and dark SVGs in your app's color, so GitHub shows it without its pan and zoom controls.
 - **An honest score (0–100)** before and after, in five areas of 20: first impression, shows the work, easy to run, engineering, and depth. The script measures what it can (about 60 points) and Claude grades the rest against a written guide, citing evidence for each grade. You see how you compare with [pinned benchmark repos](skills/shipshape/benchmarks.json) and the three changes worth the most points. A README run usually lands a repo in the 70s or low 80s. Past that takes tests, CI and the reasons behind the build.

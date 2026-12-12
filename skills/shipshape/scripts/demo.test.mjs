@@ -6,7 +6,7 @@ const view = { width: 1280, height: 800 };
 const btn = (x, y) => ({ x, y, width: 120, height: 36 });
 
 test("zooms in on a small target and back out", () => {
-  const keys = planCamera([{ t: 3, kind: "target", box: btn(100, 100), click: true }], view, { end: 10 });
+  const keys = planCamera([{ t: 3, kind: "target", box: btn(100, 100), click: true, captioned: true }], view, { end: 10 });
   assert.equal(cameraAt(keys, 0).z, 1);
   const at = cameraAt(keys, 3);
   assert.equal(at.z, 1.4, "zoomed in by the time of the click");
@@ -24,8 +24,8 @@ test("tall targets don't zoom; wide ones zoom on the click point", () => {
 
 test("close actions share one zoom and pan; a scroll in between pulls out", () => {
   const two = [
-    { t: 2, kind: "target", box: btn(100, 100), click: true },
-    { t: 3.5, kind: "target", box: btn(900, 500), click: true },
+    { t: 2, kind: "target", box: btn(100, 100), click: true, captioned: true },
+    { t: 3.5, kind: "target", box: btn(900, 500), click: true, captioned: true },
   ];
   const keys = planCamera(two, view, { end: 10 });
   const mid = cameraAt(keys, 2.8);
@@ -37,13 +37,13 @@ test("close actions share one zoom and pan; a scroll in between pulls out", () =
 });
 
 test("keyframes never go back in time", () => {
-  const evs = [0.2, 0.5, 0.9, 4, 4.1, 9.9].map((t, i) => ({ t, kind: "target", box: btn(100 * i, 80 * i), click: true }));
+  const evs = [0.2, 0.5, 0.9, 4, 4.1, 9.9].map((t, i) => ({ t, kind: "target", box: btn(100 * i, 80 * i), click: true, captioned: true }));
   const keys = planCamera(evs, view, { end: 10 });
   for (let i = 1; i < keys.length; i++) assert.ok(keys[i].t >= keys[i - 1].t, `key ${i}`);
 });
 
 test("cursor glides to the target and ripples on click", () => {
-  const evs = [{ t: 3, kind: "target", box: btn(100, 100), click: true }];
+  const evs = [{ t: 3, kind: "target", box: btn(100, 100), click: true, captioned: true }];
   assert.equal(cursorAt(evs, 0.5, view).opacity, 0);
   const at = cursorAt(evs, 3.1, view);
   assert.deepEqual([at.x, at.y], [160, 118]);
@@ -76,24 +76,48 @@ test("the stage never shows past its edges when zoomed", () => {
 });
 
 test("a step can opt out of zooming", () => {
-  const keys = planCamera([{ t: 3, kind: "target", box: btn(100, 100), click: true, zoom: false }], view, { end: 10 });
+  const keys = planCamera([{ t: 3, kind: "target", box: btn(100, 100), click: true, captioned: true, zoom: false }], view, { end: 10 });
   assert.equal(cameraAt(keys, 3).z, 1);
 });
 
 test("holds through typing, then eases out soon after", () => {
-  const keys = planCamera([{ t: 2, end: 5, kind: "target", box: btn(100, 100) }], view, { end: 12 });
+  const keys = planCamera([{ t: 2, end: 5, kind: "target", box: btn(100, 100), typing: true }], view, { end: 12 });
   assert.equal(cameraAt(keys, 4.9).z, 1.4, "still in while typing");
   assert.equal(cameraAt(keys, 7).z, 1, "out within a second and a half of the last keystroke");
 });
 
 test("a zoom with no room to move calmly is skipped, not rushed", () => {
-  const keys = planCamera([{ t: 2, kind: "target", box: btn(100, 100), click: true }, { t: 2.3, kind: "break" }], view, { end: 10 });
+  const keys = planCamera([{ t: 2, kind: "target", box: btn(100, 100), click: true, captioned: true }, { t: 2.3, kind: "break" }], view, { end: 10 });
   assert.equal(keys.length, 1);
 });
 
 test("moves are gentle: no zoom change faster than a sine ease over 0.9 s", () => {
-  const keys = planCamera([{ t: 3, kind: "target", box: btn(100, 100), click: true }], view, { end: 10 });
+  const keys = planCamera([{ t: 3, kind: "target", box: btn(100, 100), click: true, captioned: true }], view, { end: 10 });
   let fastest = 0;
   for (let t = 0; t < 10; t += 1 / 30) fastest = Math.max(fastest, Math.abs(cameraAt(keys, t + 1 / 30).z - cameraAt(keys, t).z) * 30);
   assert.ok(fastest <= (0.4 * Math.PI) / 2 / 0.9 + 0.01, `peak zoom speed ${fastest.toFixed(2)}/s`);
+});
+
+const click = (t, more = {}) => ({ t, kind: "target", box: btn(100, 100), click: true, ...more });
+const zoomTimes = (keys) => keys.filter((k, i) => k.z === 1 && keys[i + 1]?.z > 1).map((k, i) => keys[keys.indexOf(k) + 1].t);
+
+test("a busy flow zooms at most twice, on the captioned and typed moments", () => {
+  const evs = [click(3), click(7.5), click(12, { captioned: true }), click(17), { ...click(22), click: false, typing: true, end: 24 }, click(30)];
+  assert.deepEqual(zoomTimes(planCamera(evs, view, { end: 34 })), [12, 22]);
+});
+
+test("a short demo zooms once", () => {
+  assert.equal(zoomTimes(planCamera([click(2, { captioned: true }), click(7, { captioned: true })], view, { end: 9 })).length, 1);
+});
+
+test("marked steps are the only ones that zoom", () => {
+  const evs = [click(3, { captioned: true }), click(9, { zoom: true }), click(15, { captioned: true })];
+  assert.deepEqual(zoomTimes(planCamera(evs, view, { end: 20 })), [9]);
+});
+
+test("plain clicks and hovers don't zoom on their own, and a long run of clicks doesn't keep the camera in", () => {
+  assert.deepEqual(zoomTimes(planCamera([click(3, { click: false, hover: true })], view, { end: 12 })), []);
+  assert.deepEqual(zoomTimes(planCamera([click(3), click(9)], view, { end: 14 })), []);
+  const run = Array.from({ length: 10 }, (_, i) => click(3 + i * 1.5, { captioned: true }));
+  assert.equal(cameraAt(planCamera(run, view, { end: 25 }), 10).z, 1);
 });
