@@ -1,11 +1,17 @@
 # Changelog
 
-## Unreleased
+## 0.8.0 (2026-12-12)
+
+Feature close-ups: one part of the app at a time, big enough to read, with labels that say what it does.
 
 ### Added
-- **Feature close-ups.** `"features"` in `capture.json` makes an image of one part of the app with short labels pointing at the real elements in it, instead of a whole page whose text is too small to read. The crop is taken at 4x and sits on the app's own background, and the labels use the app's own font and color. Each label goes on the side where its line crosses the least, fixed bars and chat bubbles are kept out of the crop, and `height` fades out something long. Labels share a side when they can, so the app isn't squeezed between them, and an outline stays clear of the words next to it. A close-up that can't be taken is a warning and doesn't stop the run, and the privacy scan reads only what the close-up shows. It warns about text that will be too small, a mostly empty image, long labels and a line that runs over other content. `--only` and `--frame-only` work on features too.
+- **Feature close-ups.** `"features"` in `capture.json` makes an image of one part of the app with short labels pointing at the real elements in it, instead of a whole page whose text is too small to read. The crop is taken at 4x and sits on the app's own background, and the labels use the app's own font and color.
+- **Labels place themselves.** Each one goes on the side where its line crosses the least, they share a side when they can so the app isn't squeezed between them, and an outline stays clear of the words next to it. `side` overrides it.
+- **Clean crops.** Fixed bars and chat bubbles are kept out, `height` fades out something long, and the privacy scan reads what the close-up shows.
+- **Warnings for close-ups that won't work:** text that will be too small, a mostly empty image, long labels, and a line that runs over other content. One that can't be taken is a warning too, and doesn't stop the run.
+- `--only` and `--frame-only` work on features. The README template uses close-ups under **Features**.
 
-### Changed
+### Fixed
 - A page's `waitFor` can sit behind its `before` steps, like a page after a login. It used to time out.
 
 ## 0.7.0 (2026-12-12)
