@@ -11,6 +11,8 @@ Rules for this file:
 
 - Ambient animation (drifting glows, shimmer, animated gradients) changes every pixel of every frame and bloats the GIF past 8 MB. Turn on `reducedMotion` before cutting the flow.
 - On light UIs, gifski leaves faint outlines of earlier screens between cuts. That's why `makeGif` uses ffmpeg with one palette and bayer dithering. Don't switch encoders without comparing frames on a light and a dark app.
+- Close-ups and a film of a desktop app: have the render script also write every component's text and position (`SwingUtilities.convertRectangle`) to a JSON file. Build the label targets and `parts/boxes.js` from it, instead of measuring images by hand, and draw at 4x for close-ups and 6x for the film.
+- Drawing a desktop app at its smallest window size shows layouts that get cut off, which the default size hides.
 - A box or border that looks like a capture artifact is often the app's own card. Check the live page before "fixing" it.
 - Old Java projects: Maven or Gradle wrappers often fail on a current JDK, so try `javac` on the sources first; and on macOS `/usr/bin/java` is a stub that can hang a build, so set `JAVA_HOME` to a real JDK for every Java command.
 - A course or hackathon repo usually has teammates. Credit everyone in the README and say which part the user built; ask if `git log` doesn't make it clear.

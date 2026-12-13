@@ -335,6 +335,8 @@ async function renderTo(page, html, file, opts = {}) {
       screen.style.background = `rgb(${r},${g},${b})`;
     }
   });
+  // A stage 885.6 px high would end in a half-covered row: a pale line along the bottom edge.
+  await page.evaluate(() => { const st = document.querySelector("#stage"), r = st.getBoundingClientRect(); st.style.boxSizing = "border-box"; st.style.height = Math.ceil(r.height) + "px"; });
   const buf = await page.locator("#stage").screenshot({ path: file, ...opts });
   // Transparent shots must stay transparent outside the rounded frame: an opaque corner shows as a
   // white (or colored) notch on GitHub's other theme. Read the four corners back and stop if any is solid.
