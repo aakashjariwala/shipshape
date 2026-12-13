@@ -42,6 +42,9 @@ Rules for this file:
   - For a game, a script can play it: search over key presses with the game's own classes, then feed the winning keys to the real main loop and save frames. Slow the clock to match the video, so on-screen times are right.
   - Labeled close-ups work on a still too: serve a page with the picture as the focus's background, and put the marked parts inside the focus.
   - In a recording with a still background, `img2webp` is far smaller than whole-frame WebP (4 MB against 25). Give held frames their own duration: it drops repeats.
+  - `check.mjs` counted an unused starter test and missed a Django app's `tests.py`, so a cleanup lowered the score. It counts `tests.py` now, unless it's the empty starter.
+  - Sample data that counts from today puts classes on a Sunday if that's when you capture. Start the server from a script in `.shipshape/` that pins `today` to a weekday.
+  - Each close-up gets its own browser session, so one behind a login needs the login steps and then a `goto`.
 
 - 2026-12-09 (runs as a new user on a Python CLI, an npm library, a Django/Wagtail site, an Expo app and an MV2 Chrome extension):
   - A Django debug page was saved as the home screenshot twice, and its environment dump put a personal email in the image. `capture.mjs` now warns on HTTP 4xx/5xx, never saves a Django, Werkzeug, Rails or Laravel debug page, and names the page when `waitFor` times out.

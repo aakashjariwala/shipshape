@@ -253,7 +253,9 @@ measure("run", "sample", "Runs with sample or demo data", 2, sampleData || !uses
 
 // ------------------------------------------------------------ 4. Engineering (20)
 const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$|(^|\/)(tests?|__tests__|spec)\/.+\.(py|[cm]?[jt]sx?|go|rb|java|kt|php|rs)$|_test\.(go|py)$|(^|\/)test_[^/]+\.py$|Tests?\.(java|kt|cs|swift)$/;
-const tests = tracked.filter((f) => TEST_FILE.test(f) && !VENDORED.test(f) && !/fixtures?\//.test(f));
+// Django puts an app's tests in one tests.py. Its empty starter files don't count.
+const djangoTests = (f) => /(^|\/)tests\.py$/.test(f) && /^\s*(async\s+)?def test/m.test(read(f));
+const tests = tracked.filter((f) => (TEST_FILE.test(f) || djangoTests(f)) && !VENDORED.test(f) && !/fixtures?\//.test(f));
 measure("eng", "tests", "Automated tests", 4, tests.length >= 10 ? 4 : tests.length >= 3 ? 3 : tests.length ? 2 : 0, `${tests.length} test file${tests.length === 1 ? "" : "s"}`,
   "Add tests for the logic that matters most (the calculations, the data layer), then a few more each time something breaks.");
 const ci = tracked.some((f) => /^\.github\/workflows\/.+\.ya?ml$|^\.gitlab-ci\.yml$|^\.circleci\/|^azure-pipelines\.yml$/.test(f));

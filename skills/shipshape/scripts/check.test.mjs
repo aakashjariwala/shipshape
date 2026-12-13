@@ -315,3 +315,9 @@ test("a heading about limits counts, whatever it's called", () => {
   assert.equal(points("Limitations"), 2);
   assert.equal(points("Unlimited plans"), 0);
 });
+
+test("a Django tests.py counts as tests, an empty starter one doesn't", () => {
+  const detail = (text) => item(check(makeRepo({ "README.md": goodReadme, "shop/tests.py": text })).json, "eng.tests").detail;
+  assert.equal(detail("from django.test import TestCase\n\nclass T(TestCase):\n    def test_ok(self):\n        pass\n"), "1 test file");
+  assert.equal(detail("from django.test import TestCase\n\n# Create your tests here.\n"), "0 test files");
+});
