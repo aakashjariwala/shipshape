@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Feature close-ups.** `"features"` in `capture.json` makes an image of one part of the app with short labels pointing at the real elements in it, instead of a whole page whose text is too small to read. The crop is taken at 4x and sits on the app's own background, and the labels use the app's own font and color. Each label goes on the side where its line crosses the least, fixed bars and chat bubbles are kept out of the crop, and `height` fades out something long. It warns about text that will be too small, a mostly empty image, long labels and a line that runs over other content. `--only` and `--frame-only` work on features too.
+
 ## 0.7.0 (2026-12-12)
 
 Demo films made from the app's real UI, and images in each app's own color.
