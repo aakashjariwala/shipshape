@@ -69,15 +69,20 @@ async function openPage(page, p, where) {
   const res = await page.goto(urlFor(p.path, p.baseUrl), { waitUntil: "networkidle", timeout: 90_000 });
   const broken = p.before?.length ? await errorPage(page, res, 500) : null;
   if (broken) throw new Error(`${where}: the app answered ${broken}. End of .shipshape/server.log:\n${serverLog()}`);
-  if (p.waitFor) {
+  // What to wait for can sit behind the "before" steps (a login): then it's waited for again after them.
+  const steps = p.before ?? [];
+  const behindSteps = p.waitFor && steps.length && !(await page.waitForSelector(p.waitFor, { timeout: 8000 }).catch(() => null));
+  const waitFor = async () => {
     await page.waitForSelector(p.waitFor, { timeout: (await errorPage(page, res)) ? 2000 : 30_000 }).catch(async (e) => {
       const error = await errorPage(page, res);
       if (error) throw new Error(`${where}: the app answered ${error}, so waitFor "${p.waitFor}" never showed. End of .shipshape/server.log:\n${serverLog()}`);
       throw new Error(`${where}: waitFor "${p.waitFor}" never became visible. ` +
         `Check the selector or drop waitFor and use settleMs.\n${e.message}`);
     });
-  }
-  for (const step of p.before ?? []) await runStep(page, step).catch((e) => { throw new Error(`${where}, before: ${e.message}`); });
+  };
+  if (p.waitFor && !steps.length) await waitFor();
+  for (const step of steps) await runStep(page, step).catch((e) => { throw new Error(`${where}, before: ${e.message}`); });
+  if (behindSteps) await waitFor();
   await page.waitForTimeout(p.settleMs ?? 1200);
   return res;
 }
@@ -132,18 +137,25 @@ async function captureFeatures(browser) {
   for (const f of featuresToTake) {
     const p = featurePage(f, allPages), where = `feature "${f.name}"`, file = path.join(rawDir, `feature-${f.name}.png`);
     const page = await ctx.newPage();
-    await page.setViewportSize(f.viewport ?? (p.phone ? { width: 393, height: 797 } : cfg.desktopViewport ?? { width: 1440, height: 900 }));
-    const res = await openPage(page, p, `${where} (${p.path})`);
-    if (await checkForErrors(page, p, p.before.length ? null : res?.status()) === "debug") {
+    // One close-up that can't be taken shouldn't cost the rest of the run.
+    try {
+      await page.setViewportSize(f.viewport ?? (p.phone ? { width: 393, height: 797 } : cfg.desktopViewport ?? { width: 1440, height: 900 }));
+      const res = await openPage(page, p, `${where} (${p.path})`);
+      if (await checkForErrors(page, p, p.before.length ? null : res?.status()) === "debug") {
+        fs.rmSync(file, { force: true });
+        continue;
+      }
+      const shot = await cropFeature(page, p, file, FEATURE_DPR);
+      await scanPage(page, where, shot.text);
+      delete shot.text;
+      shot.fonts = await fontCss(page, shot.font, fonts);
+      fs.writeFileSync(file.replace(/png$/, "json"), JSON.stringify(shot));
+    } catch (e) {
       fs.rmSync(file, { force: true });
+      result.warnings.push(`${e.message.startsWith(where) ? "" : `${where}: `}${e.message.split("\n")[0].replace(/\.$/, "")}. This close-up was NOT made: fix it and run again with --only=${f.name}.`);
+    } finally {
       await page.close();
-      continue;
     }
-    await scanPage(page, where);
-    const shot = await cropFeature(page, p, file, FEATURE_DPR).catch((e) => { throw new Error(`${where}: ${e.message}`); });
-    shot.fonts = await fontCss(page, shot.font, fonts);
-    fs.writeFileSync(file.replace(/png$/, "json"), JSON.stringify(shot));
-    await page.close();
   }
   await ctx.close();
 }
