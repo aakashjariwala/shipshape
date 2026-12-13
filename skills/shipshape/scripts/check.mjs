@@ -98,7 +98,7 @@ lines.forEach((l, i) => {
   for (const m of l.matchAll(/!\[([^\]]*)\]\(\s*<?([^)\s>]+)/g)) media.push({ alt: m[1], src: m[2], line: i });
   for (const m of l.matchAll(/<(img|video|source)\b[^>]*>/gi)) {
     const src = m[0].match(/\bsrc=["']([^"']+)/i)?.[1];
-    const width = Number(m[0].match(/\bwidth=["']?(\d+)/i)?.[1] ?? 999);
+    const width = Number(m[0].match(/\bwidth=["']?(\d+)(?![\d%])/i)?.[1] ?? 999); // "49%" isn't 49 px
     if (src && width >= 60) media.push({ alt: m[0].match(/\balt=["']([^"']*)/i)?.[1] ?? "", src, line: i, video: m[1].toLowerCase() !== "img" });
   }
   // GitHub turns a bare user-attachments link on its own line into a video player.
@@ -255,7 +255,9 @@ measure("run", "sample", "Runs with sample or demo data", 2, sampleData || !uses
 const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$|(^|\/)(tests?|__tests__|spec)\/.+\.(py|[cm]?[jt]sx?|go|rb|java|kt|php|rs)$|_test\.(go|py)$|(^|\/)test_[^/]+\.py$|Tests?\.(java|kt|cs|swift)$/;
 // Django puts an app's tests in one tests.py. Its empty starter files don't count.
 const djangoTests = (f) => /(^|\/)tests\.py$/.test(f) && /^\s*(async\s+)?def test/m.test(read(f));
-const tests = tracked.filter((f) => (TEST_FILE.test(f) || djangoTests(f)) && !VENDORED.test(f) && !/fixtures?\//.test(f));
+// JUnit finds tests by annotation, so the file can have any name (a class project's Tester.java).
+const junitTests = (f) => /\.(java|kt)$/.test(f) && /^\s*@Test\b/m.test(read(f));
+const tests = tracked.filter((f) => (TEST_FILE.test(f) || djangoTests(f) || junitTests(f)) && !VENDORED.test(f) && !/fixtures?\//.test(f));
 measure("eng", "tests", "Automated tests", 4, tests.length >= 10 ? 4 : tests.length >= 3 ? 3 : tests.length ? 2 : 0, `${tests.length} test file${tests.length === 1 ? "" : "s"}`,
   "Add tests for the logic that matters most (the calculations, the data layer), then a few more each time something breaks.");
 const ci = tracked.some((f) => /^\.github\/workflows\/.+\.ya?ml$|^\.gitlab-ci\.yml$|^\.circleci\/|^azure-pipelines\.yml$/.test(f));

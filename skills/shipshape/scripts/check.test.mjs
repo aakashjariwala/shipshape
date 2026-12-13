@@ -332,3 +332,15 @@ test("a Django tests.py counts as tests, an empty starter one doesn't", () => {
   assert.equal(detail("from django.test import TestCase\n\nclass T(TestCase):\n    def test_ok(self):\n        pass\n"), "1 test file");
   assert.equal(detail("from django.test import TestCase\n\n# Create your tests here.\n"), "0 test files");
 });
+
+test("a JUnit file counts as tests whatever it's called", () => {
+  const detail = (text) => item(check(makeRepo({ "README.md": goodReadme, "src/Tester.java": text })).json, "eng.tests").detail;
+  assert.equal(detail("public class Tester {\n    @Test\n    public void works() {}\n}\n"), "1 test file");
+  assert.equal(detail("public class Tester {\n    public void works() {}\n}\n"), "0 test files");
+});
+
+test("an image at half the column's width still counts as a screenshot", () => {
+  const images = (width) => item(check(makeRepo({ "README.md": `# A\n\n<img src="docs/a.png" alt="The list of people" width="${width}">\n` })).json, "shows.images").points;
+  assert.equal(images("49%"), 2);
+  assert.equal(images("49"), 0);
+});
