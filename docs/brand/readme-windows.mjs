@@ -1,4 +1,4 @@
-// Shared by gallery.mjs and demo.mjs: Listening Hub's README before and after a Shipshape run, drawn as
+// Used by gallery.mjs: Listening Hub's README before and after a Shipshape run, drawn as
 // GitHub repo pages. `code` is the folder that holds the repos (for the hero image).
 import fs from "node:fs";
 

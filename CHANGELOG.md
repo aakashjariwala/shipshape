@@ -10,21 +10,21 @@
 - **Diagram previews.** `diagram.mjs` also writes `.shipshape/<name>-preview.png`, both themes side by side as GitHub shows them, so a tangled layout is caught by looking at one image.
 - **Sample client: jsonb paths and related rows.** `col->key` works in selects, filters and order, and embedded selects (`asset:assets(title)`, `table!fk(cols)`) join the related rows. `SKILL.md` now covers stubbing file storage and making made-up posters and clips.
 
-### Fixed
-- Phone-sized demos default to a 400 px GIF (was 960): a 520 px phone demo came out 7.4 MB. The size warning also names videos playing in the page.
-- Plain inline screenshots are saved with real transparency. They came out with white corners around the window and phone frames, which showed on GitHub in dark mode.
-
-### Fixed
-- Failures that said the wrong thing or nothing at all, from a full run on a Django CMS: an app error page (500, 404) is now reported as one, with the server log minus routine requests, instead of after 30 s as a missing element. A failed step names itself and its page. `click`, `hover`, `type`, `fill` and `if` use the first match that's showing, not a hidden copy. `scrollTo` scrolls boxes inside the page too, and warns when it can't. The film's `open()` keeps transitions short instead of off, since some menus wire up their buttons when a transition ends.
-- `check.mjs` says when a secret is only on another branch, reports `scoreWithoutCap` next to the capped 40, and counts "Known limits" as a limits section.
-
 ### Changed
+- Shipshape's own README opens with a demo film instead of the before/after image, which moved under **Why**. The old 20-second GIF and the script that drew it are gone.
+- The gallery and social card are redrawn from screens with a sample name and `localhost` in the address bar.
 - `film.mjs cut` measures inside frames (`"iframe >> li"`) and has `letters()` for typing shots. `sheet` reminds you that its checks miss most mistakes.
 - Starting the app, running steps and the privacy scan moved from `capture.mjs` to `app.mjs`, shared with `film.mjs`.
 - **No more shared violet/teal backdrop.** The hero and social card sit on a deep shade of the app's own color, read from its button, nav bar and link colors (a map or photo fooled a pixel count), with the screenshot's pixels as a fallback. `theme.accent` sets it by hand. Inline screenshots have no backdrop, just the window with a thin border; `theme.inlineBackdrop: true` brings it back.
 - **The browser frame matches the page:** light chrome around a light page, dark around a dark one.
 - **Architecture diagrams are images.** New `diagram.mjs` draws a Mermaid diagram as light and dark SVGs in the app's color, with rounded boxes and labels the lines don't cross, shown with `<picture>`. GitHub puts pan and zoom controls on every ```` ```mermaid ```` block; images have none. Mermaid is now a dependency, and `doctor.mjs --fix` installs it. 9 new tests for the color helpers (`look.mjs`). Shipshape's own README diagram is drawn this way now.
 - **Shipshape's own images match.** The README gallery, social card, demo GIF and plugin icon sit on Shipshape's green instead of the violet/teal gradient, and the gallery and demo show the repos' new heroes.
+
+### Fixed
+- Phone-sized demos default to a 400 px GIF (was 960): a 520 px phone demo came out 7.4 MB. The size warning also names videos playing in the page.
+- Plain inline screenshots are saved with real transparency. They came out with white corners around the window and phone frames, which showed on GitHub in dark mode.
+- Failures that said the wrong thing or nothing at all, from a full run on a Django CMS: an app error page (500, 404) is now reported as one, with the server log minus routine requests, instead of after 30 s as a missing element. A failed step names itself and its page. `click`, `hover`, `type`, `fill` and `if` use the first match that's showing, not a hidden copy. `scrollTo` scrolls boxes inside the page too, and warns when it can't. The film's `open()` keeps transitions short instead of off, since some menus wire up their buttons when a transition ends.
+- `check.mjs` says when a secret is only on another branch, reports `scoreWithoutCap` next to the capped 40, and counts "Known limits" as a limits section.
 
 ## 0.6.0 (2026-12-10)
 
