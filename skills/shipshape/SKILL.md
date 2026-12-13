@@ -62,6 +62,10 @@ Write `.shipshape/capture.json` (and make sure `.shipshape/` is in `.gitignore`)
     { "name": "home", "path": "/", "waitFor": "main" },
     { "name": "stats", "path": "/stats", "mobile": false, "fullPage": false }
   ],
+  "features": [
+    { "name": "streaks", "page": "stats", "focus": "#streaks",
+      "labels": [{ "at": "#streaks .today", "text": "Today counts at midnight" }] }
+  ],
   "flow": [
     { "goto": "/" }, { "wait": 1200 },
     { "scroll": 900, "duration": 1600 }, { "wait": 800 },
@@ -81,13 +85,18 @@ Write `.shipshape/capture.json` (and make sure `.shipshape/` is in `.gitignore`)
 - If there's no way to run it locally but there is a public live URL showing only demo or non-personal data, leave out `start` and set `baseUrl` to the live URL.
 - `hide`: CSS selectors to hide in every capture, e.g. a "sample data" banner or cookie notice. Dev overlays (Next.js, Vite, Vue and Nuxt DevTools, Astro's toolbar, Svelte inspector, TanStack Query devtools) are always hidden. If you hide a sample-data banner, say in the README that screenshots use sample data.
 - Pages: 2–5, each showing one feature. Per-page options: `waitFor` (selector), `before` (steps like the flow's, e.g. open a tab), `settleMs`, `fullPage`, `mobile: false`, `desktop: false`. Apps on several hosts (a dashboard on `dash.localhost`, public pages on `acme.localhost`) need one config: give those pages their own `baseUrl` and `displayUrl`, and use full URLs in the flow's `goto`. `"hero": false` skips the hero and social card. Phone-only apps (`desktop: false` on the hero page) get a row of up to three framed phones as the hero and social card on their own; `"hero": { "phones": ["upload", "drafts", "review"] }` picks which.
+- `features`: close-ups of one part of the app each, with labels pointing at the real elements in it. This is what a README's **Features** section should show: a whole page shrinks its text until nobody can read it, and doesn't say where to look. Plan one for each of the 2–4 features that make this app different.
+  - `focus`: the selector of the part to show, or a list (the crop covers all of them). Pick the smallest part that explains the feature: a card, a form, one row with its buttons. `height` (px) shows only the top of something long and fades it out.
+  - `page` reuses a page's path, steps and login; or give the feature its own `path`, `waitFor` and `before`. Use `before` to fill it with something worth seeing: an empty field explains nothing.
+  - `labels` (up to 4, each 2–5 words): `at` is a selector inside the focus, `text` says what it does for the user, not its name ("One tap to queue it", not "Approve button"). Every label is a claim, so it has to be true in the code. Point at something near the edge of the crop, so the line doesn't run over other content. The side is picked for you; `side` (left, right, top, bottom) overrides it.
+  - `viewport` (e.g. `{ "width": 700, "height": 900 }`): a narrower window makes the same part bigger in the image. `phone: true` uses a phone's size, which phone-only pages get on their own.
 - Flow steps (also usable in a page's `before`): `goto`, `wait`, `click`, `hover`, `type: [selector, text]`, `fill: [selector, value]` (sets it at once; use for date and time inputs), `select: [selector, option value]`, `upload: [selector, file path from the repo root]`, `press`, `scroll` (+`duration`), `scrollTo` (+`offset`: px of space left above the element, default 80), and `{ "if": selector, "then": [steps] }` to run steps only when something is showing (e.g. log in to a local admin with a test password from the env you set, only when the login form is there); any step can add `after` (ms). Click by `href`, id or `data-*` attribute where you can; `text=` selectors break when the copy changes. A recording aims for 8–15 seconds showing the main thing the app does. No login screens, no long waits.
 - `privacy.allow`: text the scan may ignore, as plain strings or `"/regex/"`, e.g. `{ "privacy": { "allow": ["me@mysite.dev"] } }`. Only with the user's yes.
 - Theme: the hero and social card sit on a deep shade of the app's own color, picked from the hero screenshot. If it picks the wrong color (a photo, a status badge), set `theme.accent` to the brand color. `theme.background` takes any CSS background instead. Inline screenshots have no backdrop: just the window with a thin border, so a README of several shots doesn't repeat the same gradient. `"theme": { "inlineBackdrop": true }` puts them on the backdrop too. The browser frame matches each screenshot: light around a light page, dark around a dark one.
 
 **Check the plan with the user before running anything.** One short message, 10 lines at most. The demo's shots come from the code at this point, so they can still change once you see the screens:
 - how it will run: the start command, and where the sample data comes from (existing demo mode, a seed script in `.shipshape/`, or a sample mode you'd add to the app's code)
-- the pages to capture, one line each, and the demo: a film (its 3 or 4 headlines in order, see `$SKILL/FILM.md`) or the plain recording, and why
+- the pages to capture and the feature close-ups with their labels, one line each, and the demo: a film (its 3 or 4 headlines in order, see `$SKILL/FILM.md`) or the plain recording, and why
 - what changes in the repo: a new branch with the README and `docs/readme/` images, the `.gitignore` and `.env.example` fixes, and any app code (sample mode) as its own commit
 - if the repo has no CI and is on GitHub: offer to add a workflow that runs its own checks on every push (see step 6)
 - a secret or personal data you already found, in one line: where it is, and that it stays out of every image
@@ -100,11 +109,13 @@ Run `node "$SKILL/scripts/capture.mjs" .shipshape/capture.json`. Then **look at 
 
 **The demo.** By default it's a film: read `$SKILL/FILM.md` and follow it, with `"flow"` left out of the config. Take the screenshots first, since the film uses the same sample data. If the app suits a plain recording better (FILM.md says when), write a `flow` and `capture.mjs` records it as `demo.gif`.
 
-While fixing one page, `--only=<page>[,<page>]` retakes just those pages and `--no-demo` skips a recording. `--demo-only` remakes just the recording. `--frame-only` re-frames the last raw screenshots without starting the app, for a theme change.
+For each `feature-*.png`, also check that every line ends on the right thing and crosses nothing that matters, and that the text can be read at phone width (about 360 px).
+
+While fixing one page or feature, `--only=<name>[,<name>]` retakes just those and `--no-demo` skips a recording. `--demo-only` remakes just the recording. `--frame-only` re-frames the last raw screenshots without starting the app, for a theme change.
 
 Optional knobs for the recording: `gifWidth` (default 960, or 400 when `demoViewport` is phone-sized), `gifFps` (default 20), `desktopViewport`, `demoViewport`. The demo is recorded at 2x with each frame's real timing, and the GIF drops to 15 or 12 fps on its own if it would pass 8 MB. Leave `gifWidth` alone: a GIF narrower than the README column gets scaled up and looks blurry. If it's still too big, check for ambient animation (drifting background glows, shimmer): `"reducedMotion": true` records with prefers-reduced-motion on. Otherwise shorten the flow, cut long scrolls, or pause videos playing in the page.
 
-Outputs: `docs/readme/<page>.png` (browser frame), `<page>-mobile.png` (phone frame), `hero.png`, `social-preview.jpg` (1280×640, for GitHub's social preview), `demo.webp` (film) or `demo.gif` (recording). Also `.shipshape/demo.mp4` (for LinkedIn/X posts, not committed).
+Outputs: `docs/readme/<page>.png` (browser frame), `<page>-mobile.png` (phone frame), `feature-<name>.png` (labeled close-up), `hero.png`, `social-preview.jpg` (1280×640, for GitHub's social preview), `demo.webp` (film) or `demo.gif` (recording). Also `.shipshape/demo.mp4` (for LinkedIn/X posts, not committed).
 
 ### 5. Write the README
 Follow `$SKILL/templates/README.template.md`. Rules:
@@ -114,6 +125,7 @@ Follow `$SKILL/templates/README.template.md`. Rules:
 - Keep anything that's true and useful from the old README (setup steps, env notes, gotchas). Put it under **Run it locally** / **How it works**.
 - Architecture: one small Mermaid diagram (`flowchart LR`) of the real parts. Skip it for tiny projects. Write it to `docs/readme/architecture.mmd` and draw it with `node "$SKILL/scripts/diagram.mjs" docs/readme/architecture.mmd`: it makes a light and a dark SVG in the app's color (from `.shipshape/look.json`, written by the capture) and prints the `<picture>` markup to paste, with your alt text. Don't paste a ```` ```mermaid ```` block: GitHub shows pan and zoom controls on every one, and styles it its own way. Look at `.shipshape/<name>-preview.png` (both themes side by side, as GitHub shows them); if arrows tangle, cut crossing edges or group parts in a `subgraph`, and draw it again. If `diagram.mjs` fails (no Mermaid installed), fall back to the block and say so.
 - Env vars: a table built from `.env.example`. Names and what they're for, never values.
+- Under **Features**, use the `feature-*.png` close-ups, not whole pages. Don't repeat a label's words in the sentence next to it.
 - Images: relative paths (`docs/readme/hero.png`), alt text that says what's shown, `width` on the phone shots so they sit side by side.
 
 ### 6. Fix the cheap stuff

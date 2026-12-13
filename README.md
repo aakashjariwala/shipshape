@@ -38,6 +38,7 @@ It has also run on my six college projects, in stacks a long way from Next.js: R
 ## What you get
 
 - **Real screenshots, not mockups.** Playwright drives your app on desktop and phone, then puts each shot in a browser or phone frame that matches the page, light or dark. The hero image and social card sit on a deep shade of your app's own color, read from its buttons and nav bar, so your repos don't all share one gradient.
+- **Close-ups of the features that matter.** One part of the app at a time, sharp and on its own background, with short labels pointing at the real elements in it. They stay readable on a phone, where a whole page doesn't.
 - **A short demo film**, not a screen recording: 3 or 4 shots planned around what your app does, made from sharp pieces of its real UI, with a headline for each. It plays in the README as an animated WebP and comes as a 1080p MP4 for LinkedIn or X. Apps that don't suit one get a plain recording as a GIF.
 - **A social preview card** (1280×640) for when the repo link gets shared.
 - **A README** with a pitch, features next to their screenshots, an architecture diagram, setup steps and an env var table, each claim checked against the code. The diagram is drawn from Mermaid as light and dark SVGs in your app's color, so GitHub shows it without its pan and zoom controls.

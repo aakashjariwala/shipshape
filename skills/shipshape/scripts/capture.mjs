@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Captures README visuals for a web app: raw screenshots, framed screenshots,
-// a hero image, a GitHub social preview card and a demo GIF/MP4.
+// Captures README visuals for a web app: raw screenshots, framed screenshots, labeled close-ups of
+// single features, a hero image, a GitHub social preview card and a demo GIF/MP4.
 //
 //   node capture.mjs <path/to/.shipshape/capture.json> [--only=home,stats] [--no-demo]
 //
-// --only     retake just these pages (others keep their last screenshots); hero and social card are
+// --only     retake just these pages and features (others keep their last screenshots); hero and social card are
 //            remade only if the hero page is in the list
 // --no-demo  skip the demo GIF/MP4
 // --demo-only  just remake the demo GIF/MP4 (screenshots, hero and social card stay as they are)
@@ -18,6 +18,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { createApp, findFfmpeg } from "./app.mjs";
+import { cropFeature, featureColors, featureHtml, featurePage, featureProblem, featureWarnings, fontCss, layoutFeature, measureLabels, readCrop, sidesFor } from "./features.mjs";
 import { accentFromColors, accentFromPixels, backdrop, chrome } from "./look.mjs";
 
 const args = process.argv.slice(2);
@@ -54,9 +55,32 @@ const result = { outDir: rel(outDir), files: [], warnings: [], privacy: [] };
 const { urlFor, prepareContext, startServer, stopServer, runStep, scanPage, errorPage, serverLog } = createApp({ cfg, repoRoot, workDir, baseUrl, result, fail });
 const allPages = cfg.pages ?? [{ name: "home", path: "/" }];
 const pagesToTake = only ? allPages.filter((p) => only.includes(p.name)) : allPages;
-if (only && pagesToTake.length !== only.length) fail(`--only names a page that isn't in the config: ${only.filter((n) => !allPages.some((p) => p.name === n)).join(", ")}`);
+const allFeatures = cfg.features ?? [];
+const featureTrouble = featureProblem(allFeatures, allPages);
+if (featureTrouble) fail(featureTrouble);
+const featuresToTake = only ? allFeatures.filter((f) => only.includes(f.name)) : allFeatures;
+const unknown = only?.filter((n) => ![...allPages, ...allFeatures].some((p) => p.name === n)) ?? [];
+if (unknown.length) fail(`--only names something that isn't in the config: ${unknown.join(", ")}`);
 
 // ---------------------------------------------------------------- screenshots
+
+/** Open a page from the config and run its steps, so it's ready to be photographed. */
+async function openPage(page, p, where) {
+  const res = await page.goto(urlFor(p.path, p.baseUrl), { waitUntil: "networkidle", timeout: 90_000 });
+  const broken = p.before?.length ? await errorPage(page, res, 500) : null;
+  if (broken) throw new Error(`${where}: the app answered ${broken}. End of .shipshape/server.log:\n${serverLog()}`);
+  if (p.waitFor) {
+    await page.waitForSelector(p.waitFor, { timeout: (await errorPage(page, res)) ? 2000 : 30_000 }).catch(async (e) => {
+      const error = await errorPage(page, res);
+      if (error) throw new Error(`${where}: the app answered ${error}, so waitFor "${p.waitFor}" never showed. End of .shipshape/server.log:\n${serverLog()}`);
+      throw new Error(`${where}: waitFor "${p.waitFor}" never became visible. ` +
+        `Check the selector or drop waitFor and use settleMs.\n${e.message}`);
+    });
+  }
+  for (const step of p.before ?? []) await runStep(page, step).catch((e) => { throw new Error(`${where}, before: ${e.message}`); });
+  await page.waitForTimeout(p.settleMs ?? 1200);
+  return res;
+}
 
 async function capturePages(browser) {
   const desktop = await prepareContext(await browser.newContext({
@@ -79,19 +103,7 @@ async function capturePages(browser) {
       if (kind === "mobile" && p.mobile === false) continue;
       if (kind === "desktop" && p.desktop === false) continue;
       const page = await ctx.newPage();
-      const res = await page.goto(urlFor(p.path, p.baseUrl), { waitUntil: "networkidle", timeout: 90_000 });
-      const where = `${p.name} (${kind}, ${p.path})`, broken = p.before?.length ? await errorPage(page, res, 500) : null;
-      if (broken) throw new Error(`${where}: the app answered ${broken}. End of .shipshape/server.log:\n${serverLog()}`);
-      if (p.waitFor) {
-        await page.waitForSelector(p.waitFor, { timeout: (await errorPage(page, res)) ? 2000 : 30_000 }).catch(async (e) => {
-          const error = await errorPage(page, res);
-          if (error) throw new Error(`${where}: the app answered ${error}, so waitFor "${p.waitFor}" never showed. End of .shipshape/server.log:\n${serverLog()}`);
-          throw new Error(`${where}: waitFor "${p.waitFor}" never became visible. ` +
-            `Check the selector or drop waitFor and use settleMs.\n${e.message}`);
-        });
-      }
-      for (const step of p.before ?? []) await runStep(page, step).catch((e) => { throw new Error(`${where}, before: ${e.message}`); });
-      await page.waitForTimeout(p.settleMs ?? 1200);
+      const res = await openPage(page, p, `${p.name} (${kind}, ${p.path})`);
       const file = path.join(rawDir, `${p.name}-${kind}.png`);
       // A debug page is never saved: it prints environment details (paths, usernames, emails).
       if (await checkForErrors(page, p, p.before?.length ? null : res?.status()) === "debug") {
@@ -107,6 +119,33 @@ async function capturePages(browser) {
   }
   await desktop.close();
   await mobile.close();
+}
+
+// Close-ups of one feature each (features.mjs). Taken at 4x, since a crop is shown bigger than it is in the app.
+const FEATURE_DPR = 4;
+async function captureFeatures(browser) {
+  const ctx = await prepareContext(await browser.newContext({ deviceScaleFactor: FEATURE_DPR, colorScheme }));
+  const fonts = new Map(); // url → file, so the labels can use the app's own font
+  ctx.on("response", (r) => {
+    if (r.request().resourceType() === "font" && !fonts.has(r.url())) r.body().then((b) => fonts.set(r.url(), b)).catch(() => {});
+  });
+  for (const f of featuresToTake) {
+    const p = featurePage(f, allPages), where = `feature "${f.name}"`, file = path.join(rawDir, `feature-${f.name}.png`);
+    const page = await ctx.newPage();
+    await page.setViewportSize(f.viewport ?? (p.phone ? { width: 393, height: 797 } : cfg.desktopViewport ?? { width: 1440, height: 900 }));
+    const res = await openPage(page, p, `${where} (${p.path})`);
+    if (await checkForErrors(page, p, p.before.length ? null : res?.status()) === "debug") {
+      fs.rmSync(file, { force: true });
+      await page.close();
+      continue;
+    }
+    await scanPage(page, where);
+    const shot = await cropFeature(page, p, file, FEATURE_DPR).catch((e) => { throw new Error(`${where}: ${e.message}`); });
+    shot.fonts = await fontCss(page, shot.font, fonts);
+    fs.writeFileSync(file.replace(/png$/, "json"), JSON.stringify(shot));
+    await page.close();
+  }
+  await ctx.close();
 }
 
 // The colors the app's own UI uses, for picking its accent: button backgrounds, nav bars, link text.
@@ -177,6 +216,18 @@ async function frameImages(browser) {
     if (fs.existsSync(d)) frame = chrome((await brightness(page, d)) > 0.55 ? "light" : "dark");
     if (fs.existsSync(d)) await renderTo(page, browserFrameHtml(d, p.path, p.displayUrl), path.join(outDir, `${p.name}.png`), { omitBackground: plainInline });
     if (fs.existsSync(m)) await renderTo(page, phoneFrameHtml(m), path.join(outDir, `${p.name}-mobile.png`), { omitBackground: plainInline });
+  }
+
+  for (const f of featuresToTake) {
+    const raw = path.join(rawDir, `feature-${f.name}.png`), info = raw.replace(/png$/, "json");
+    if (!fs.existsSync(raw) || !fs.existsSync(info)) continue;
+    const shot = JSON.parse(fs.readFileSync(info, "utf8")), labels = f.labels ?? [];
+    if (shot.targets.length !== labels.length) fail(`feature "${f.name}" has ${labels.length} labels but was taken with ${shot.targets.length}. Retake it: --only=${f.name}`);
+    const { color, blends, ink } = await readCrop(page, dataUri(raw), shot);
+    const sides = sidesFor(shot, shot.targets, ink, labels.map((l) => l.side));
+    const layout = layoutFeature(shot, await measureLabels(page, labels, sides, shot), sides);
+    result.warnings.push(...featureWarnings(f, layout, shot, ink));
+    await renderTo(page, featureHtml(f, shot, layout, featureColors(color, shot.color, accent), dataUri(raw), blends), path.join(outDir, `feature-${f.name}.png`), { omitBackground: true });
   }
 
   // hero: false skips the hero and social card (e.g. a second config for the same repo).
@@ -519,6 +570,7 @@ async function main() {
     try {
       if (!demoOnly) {
         if (!frameOnly) await capturePages(browser);
+        if (!frameOnly && featuresToTake.length) await captureFeatures(browser);
         await frameImages(browser);
       }
       if (cfg.flow?.length && !noDemo && !frameOnly) await recordDemo(browser);

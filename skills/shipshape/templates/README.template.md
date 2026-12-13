@@ -26,11 +26,12 @@ Two or three sentences. The problem, and what this does about it. Personal is fi
 
 ## Features
 
-<!-- 3–6 features. Each: bold name, one sentence of what it does for the user, a screenshot if it has its own page. -->
+<!-- 3–6 features. Each: bold name, one sentence of what it does for the user. The 2–4 that make this app
+     different get a labeled close-up (feature-*.png). -->
 
 **Feature one.** What it lets you do, in one sentence.
 
-<img src="docs/readme/page.png" alt="What this screenshot shows" width="100%">
+<img src="docs/readme/feature-name.png" alt="What this close-up shows, including what its labels say" width="100%">
 
 **Feature two.** What it lets you do.
 
