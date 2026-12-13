@@ -281,8 +281,10 @@ function heroPlan(pages) {
     return phoneRow(cfg.hero.phones);
   }
   const name = cfg.hero ?? pages[0].name;
-  const desktop = pages.find((p) => p.name === name)?.desktop !== false && raw(name, "desktop");
-  if (desktop) return { names: [name], desktop, mobile: raw(name, "mobile"), displayUrl: pages.find((p) => p.name === name)?.displayUrl };
+  // "desktop": false with "mobile": false is a still drawn outside the browser (a game, a native app): use it as is.
+  const of = pages.find((p) => p.name === name);
+  const desktop = (of?.desktop !== false || of?.mobile === false) && raw(name, "desktop");
+  if (desktop) return { names: [name], desktop, mobile: raw(name, "mobile"), displayUrl: of?.displayUrl };
   const withPhones = [name, ...pages.map((p) => p.name).filter((n) => n !== name)].filter((n) => raw(n, "mobile"));
   return phoneRow(withPhones.slice(0, 3));
 }

@@ -36,6 +36,13 @@ Rules for this file:
   - The sample client couldn't read jsonb paths or embedded selects. The template now handles both; `SKILL.md` covers storage stubs and made-up media.
   - A tangled diagram had to be wrapped in HTML to look at. `diagram.mjs` now writes `.shipshape/<name>-preview.png`.
 
+- 2026-12-13 (a Next.js app with sample mode, and a Pygame game):
+  - A still drawn outside the browser (`"desktop": false, "mobile": false`) stopped becoming the hero when phone-only heroes came in. `capture.mjs` uses it again.
+  - Adding a row in sample mode crashed the page: the in-memory client doesn't fill in column defaults. Give it a list of defaults per table and apply them on insert.
+  - For a game, a script can play it: search over key presses with the game's own classes, then feed the winning keys to the real main loop and save frames. Slow the clock to match the video, so on-screen times are right.
+  - Labeled close-ups work on a still too: serve a page with the picture as the focus's background, and put the marked parts inside the focus.
+  - In a recording with a still background, `img2webp` is far smaller than whole-frame WebP (4 MB against 25). Give held frames their own duration: it drops repeats.
+
 - 2026-12-09 (runs as a new user on a Python CLI, an npm library, a Django/Wagtail site, an Expo app and an MV2 Chrome extension):
   - A Django debug page was saved as the home screenshot twice, and its environment dump put a personal email in the image. `capture.mjs` now warns on HTTP 4xx/5xx, never saves a Django, Werkzeug, Rails or Laravel debug page, and names the page when `waitFor` times out.
   - A library lost about 13 points for having no screenshots or demo. `check.mjs` now scores a library's code examples instead.
