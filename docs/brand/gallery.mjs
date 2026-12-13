@@ -1,6 +1,7 @@
 // Builds docs/gallery.jpg (the README image) and, with --social, docs/social-preview.jpg
 // (1280x640, under GitHub's 1 MB limit). Reads each repo's docs/readme/hero.png from
 // the folder that holds them (default ~/Code). Run: node docs/brand/gallery.mjs [--social] [--code=<folder>]
+// Both images are public: pass --code a folder of heroes that show no personal handle or private app address.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";

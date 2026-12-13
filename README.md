@@ -8,7 +8,9 @@
 
 [What you get](#what-you-get) · [Safe by default](#safe-by-default) · [Works with](#works-with) · [Install](#install) · [Use](#use) · [How it works](#how-it-works) · [Changelog](CHANGELOG.md)
 
-<img src="docs/gallery.jpg" alt="Listening Hub's README before a Shipshape run (setup steps only, repo score 35) next to after (title, pitch, badges and a desktop and phone screenshot, score 83), with five more of my repos below, each going from 19–46 to 75–85" width="100%">
+<img src="docs/demo.webp" alt="Six plain repos on a dark wall, scoring 19 to 46. The camera lands on a bakery's repo and /shipshape runs. Its text-only README opens, and a hero image, screenshots, phone shots and a diagram drop into place while its score climbs from 46 to 80. The camera pulls back as the other five repos turn over to show their new images, with scores of 75 to 85." width="100%">
+
+<sub>Six of my repos, with their real before and after scores from the README alone. The apps run on sample data, and the bakery's READMEs are trimmed and rearranged to fit.</sub>
 
 </div>
 
@@ -16,7 +18,9 @@
 
 Lots of tools write a README with AI, and Claude Code can do that from one prompt. The part that takes real time is the visuals: getting the app running without your real data, taking clean screenshots on desktop and phone, recording a short demo, and making sure the repo is safe to make public. Shipshape does that part.
 
-I built it for my own repos, where all my best work was private and half of it had no README. The image above shows the first batch, done over two evenings, every PR reviewed and merged.
+I built it for my own repos, where all my best work was private and half of it had no README. This is the first batch, done over two evenings, every PR reviewed and merged.
+
+<img src="docs/gallery.jpg" alt="Listening Hub's README before a Shipshape run (setup steps only, repo score 35) next to after (title, pitch, badges and a desktop and phone screenshot, score 83), with five more of my repos below, each going from 19–46 to 75–85" width="100%">
 
 | Repo | Before | After the README | With CI |
 |---|---|---|---|
@@ -30,12 +34,6 @@ I built it for my own repos, where all my best work was private and half of it h
 The README alone took them to 75–85. What was left was engineering, so Shipshape now offers CI: a GitHub Actions workflow that runs each repo's own lint, type check and build, plus tests where it has them. With that, all six score 81–90. For scale: polished solo projects like [Novel](https://github.com/steven-tey/novel) and [Screenity](https://github.com/alyssaxuu/screenity) score 67–75, and the best repo in the benchmark set, [Documenso](https://github.com/documenso/documenso), scores 88.
 
 It has also run on my six college projects, in stacks a long way from Next.js: React with Express + MongoDB, React with Firebase, Spring Boot with JSP, Django, Java Swing and Pygame. All six READMEs are merged and live.
-
-## A run, start to finish
-
-<img src="docs/demo.gif" alt="A Shipshape run on Listening Hub: Claude Code checks the repo (score 35), shows the plan, runs the app on sample data, captures desktop and phone screenshots, writes the README, and re-scores it at 83 with the next three improvements" width="100%">
-
-<sub>Compressed to 20 seconds. The commands, pages, screenshots and scores are from the real run on Listening Hub; a full run takes 5–10 minutes.</sub>
 
 ## What you get
 
@@ -105,7 +103,7 @@ node skills/shipshape/scripts/doctor.mjs . --fix
 
 ## Use
 
-In any repo, ask Claude Code: `/shipshape`, or "make this repo portfolio-ready". Later: "refresh the README screenshots".
+In any repo, ask Claude Code: `/shipshape`, or "make this repo portfolio-ready". It shows you a plan, waits for your yes, then takes about 20 minutes with a film, less without one. Later: "refresh the README screenshots".
 
 The scripts also work on their own:
 
