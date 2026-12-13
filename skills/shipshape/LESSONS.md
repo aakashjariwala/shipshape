@@ -71,3 +71,10 @@ Rules for this file:
 
 - 2026-12-07: in a copy of a team project, `check.mjs` scored the team's original repo, because gh's default remote was `upstream`. It now reads the repo `origin` points to. Pass `-R owner/repo` to every `gh` command in such repos.
 - 2026-12-07: `check.mjs` missed a Mapbox token that GitHub then blocked. It now reports Mapbox tokens (public ones as low).
+
+- 2026-12-13 (a Spring Boot class project):
+  - `check.mjs` doesn't see Spring's `${DB_PASSWORD}` in `application.properties`, so it says no env vars are used.
+  - JUnit 4 classes are skipped silently when the project only runs JUnit 5. Compare the number of test classes with the number that ran.
+  - On macOS, `./mvnw` without `JAVA_HOME` can hang at full CPU on the `/usr/bin/java` stub. Set `JAVA_HOME` first.
+  - Open a few pages signed out as well: that's how missing access checks show up, and the README should say so.
+  - Before testing an app that sends email, empty its mail login so nothing real goes out.
