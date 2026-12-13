@@ -281,8 +281,10 @@ function heroPlan(pages) {
     return phoneRow(cfg.hero.phones);
   }
   const name = cfg.hero ?? pages[0].name;
-  const desktop = pages.find((p) => p.name === name)?.desktop !== false && raw(name, "desktop");
-  if (desktop) return { names: [name], desktop, mobile: raw(name, "mobile"), displayUrl: pages.find((p) => p.name === name)?.displayUrl };
+  // "desktop": false with "mobile": false is a still drawn outside the browser (a game, a native app): use it as is.
+  const of = pages.find((p) => p.name === name);
+  const desktop = (of?.desktop !== false || of?.mobile === false) && raw(name, "desktop");
+  if (desktop) return { names: [name], desktop, mobile: raw(name, "mobile"), displayUrl: of?.displayUrl };
   const withPhones = [name, ...pages.map((p) => p.name).filter((n) => n !== name)].filter((n) => raw(n, "mobile"));
   return phoneRow(withPhones.slice(0, 3));
 }
@@ -333,6 +335,8 @@ async function renderTo(page, html, file, opts = {}) {
       screen.style.background = `rgb(${r},${g},${b})`;
     }
   });
+  // A stage 885.6 px high would end in a half-covered row: a pale line along the bottom edge.
+  await page.evaluate(() => { const st = document.querySelector("#stage"), r = st.getBoundingClientRect(); st.style.boxSizing = "border-box"; st.style.height = Math.ceil(r.height) + "px"; });
   const buf = await page.locator("#stage").screenshot({ path: file, ...opts });
   // Transparent shots must stay transparent outside the rounded frame: an opaque corner shows as a
   // white (or colored) notch on GitHub's other theme. Read the four corners back and stop if any is solid.

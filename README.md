@@ -21,20 +21,20 @@
 
 Lots of tools write a README with AI, and Claude Code can do that from one prompt. The part that takes real time is the visuals: getting the app running without your real data, taking clean screenshots on desktop and phone, recording a short demo, and making sure the repo is safe to make public. Shipshape does that part.
 
-I built it for my own repos, where all my best work was private and half of it had no README. This is the first batch, done over two evenings, every PR reviewed and merged.
+I built it for my own repos, where all my best work was private and half of it had no README. These are six of them, every PR reviewed and merged.
 
-<img src="docs/gallery.jpg" alt="Listening Hub's README before a Shipshape run (setup steps only, repo score 35) next to after (title, pitch, badges and a desktop and phone screenshot, score 83), with five more of my repos below, each going from 19–46 to 75–85" width="100%">
+<img src="docs/gallery.jpg" alt="Listening Hub's README before a Shipshape run (setup steps only, repo score 35) next to after (title, pitch, badges and a desktop and phone screenshot, score 90), with five more of my repos below, each going from 19–46 to 90–95" width="100%">
 
-| Repo | Before | After the README | With CI |
+| Repo | Before | After the first README | Now |
 |---|---|---|---|
-| Listening Hub (Spotify stats) | 19-line text README · score 35 | screenshots, demo GIF, diagram · **83** | **88** |
-| Money Hub (personal finance) | no README · score 23 | sample mode with a year of made-up money · **82** | **87** |
-| Wellness Hub (health and workouts) | 29-line text README · score 39 | sample mode, real health export untracked · **85** | **90** |
-| Life Hub (to-dos from Obsidian) | no README · score 19 | sample mode with made-up tasks · **80** | **85** |
-| Common Crumb (bakery pre-orders) | text-only README · score 46 | demo-data script for storefront and admin · **80** | **85** |
-| Portfolio site | `create-next-app` boilerplate · score 24 | real README, Next.js security update · **75** | **81** |
+| Listening Hub (Spotify stats) | 19-line text README · score 35 | screenshots, demo GIF, diagram · **83** | **90** |
+| Money Hub (personal finance) | no README · score 23 | sample mode with a year of made-up money · **82** | **94** |
+| Wellness Hub (health and workouts) | 29-line text README · score 39 | sample mode, real health export untracked · **85** | **95** |
+| Life Hub (to-dos from Obsidian) | no README · score 19 | sample mode with made-up tasks · **80** | **92** |
+| Common Crumb (bakery pre-orders) | text-only README · score 46 | demo-data script for storefront and admin · **80** | **91** |
+| Portfolio site | `create-next-app` boilerplate · score 24 | real README, Next.js security update · **75** | **90** |
 
-The README alone took them to 75–85. What was left was engineering, so Shipshape now offers CI: a GitHub Actions workflow that runs each repo's own lint, type check and build, plus tests where it has them. With that, all six score 81–90. For scale: polished solo projects like [Novel](https://github.com/steven-tey/novel) and [Screenity](https://github.com/alyssaxuu/screenity) score 67–75, and the best repo in the benchmark set, [Documenso](https://github.com/documenso/documenso), scores 88.
+The README alone took them to 75–85. The rest came from CI that runs each repo's own checks, then a second run with v0.8 in December 2026: labeled close-ups, a demo film, and text about why each one is built the way it is. All six score 90–95 now. For scale: polished solo projects like [Novel](https://github.com/steven-tey/novel) and [Screenity](https://github.com/alyssaxuu/screenity) score 67–75, and the best repo in the benchmark set, [Documenso](https://github.com/documenso/documenso), scores 88.
 
 It has also run on my six college projects, in stacks a long way from Next.js: React with Express + MongoDB, React with Firebase, Spring Boot with JSP, Django, Java Swing and Pygame. All six READMEs are merged and live.
 

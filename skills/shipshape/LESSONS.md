@@ -11,12 +11,15 @@ Rules for this file:
 
 - Ambient animation (drifting glows, shimmer, animated gradients) changes every pixel of every frame and bloats the GIF past 8 MB. Turn on `reducedMotion` before cutting the flow.
 - On light UIs, gifski leaves faint outlines of earlier screens between cuts. That's why `makeGif` uses ffmpeg with one palette and bayer dithering. Don't switch encoders without comparing frames on a light and a dark app.
+- Close-ups and a film of a desktop app: have the render script also write every component's text and position (`SwingUtilities.convertRectangle`) to a JSON file. Build the label targets and `parts/boxes.js` from it, instead of measuring images by hand, and draw at 4x for close-ups and 6x for the film.
+- Drawing a desktop app at its smallest window size shows layouts that get cut off, which the default size hides.
 - A box or border that looks like a capture artifact is often the app's own card. Check the live page before "fixing" it.
 - Old Java projects: Maven or Gradle wrappers often fail on a current JDK, so try `javac` on the sources first; and on macOS `/usr/bin/java` is a stub that can hang a build, so set `JAVA_HOME` to a real JDK for every Java command.
 - A course or hackathon repo usually has teammates. Credit everyone in the README and say which part the user built; ask if `git log` doesn't make it clear.
 - For a machine learning project, the strongest visual is the model's output drawn over its input next to the ground truth (e.g. a predicted position against the real one). Read predictions from the agent's own state in a recorder script under `.shipshape/`, and pick the clip by measured accuracy rather than by eye, then say in the README where it does worse.
 - A Python package whose arm64 macOS wheel fails to import (missing symbols) often works as the Intel wheel under Rosetta: `arch -x86_64 /usr/bin/python3 -m venv`, with `torch==2.2.2` (the last Intel-Mac build) and `numpy<2`. Note it in the README's run section.
 - Old course projects ship without results. Run the repo's own grader or eval script and report the numbers (and that runs aren't deterministic, if so) instead of describing how well it works.
+- Sample data that counts back from now leaves today nearly empty in a run after midnight. Set the app's time zone in `start.env` to one where it's still evening.
 - `ci.mjs` makes a job for every app folder it finds, including untouched starters (a create-react-app scaffold with one commit that the app never uses). Check each folder's `git log` and leave boilerplate out of CI.
 - GitHub's push protection blocks a push when a commit adds a file that contains a token, even a public one the commit didn't touch. Don't ask the user to bypass it: move the value to an env var in a new commit, reorder it before the commits that touch that file, then check that no pushed commit's files still contain it.
 - The browser frame appends `path` to `displayUrl`, so a page with a long hash or query shows it all. Give that page an absolute URL as `path` (absolute paths aren't appended) and the short address you want as its `displayUrl`.
@@ -34,6 +37,16 @@ Rules for this file:
   - A phone demo at 520 px came out 7.4 MB. Phone-sized demos now default to a 400 px GIF, and the size warning names videos playing in the page.
   - The sample client couldn't read jsonb paths or embedded selects. The template now handles both; `SKILL.md` covers storage stubs and made-up media.
   - A tangled diagram had to be wrapped in HTML to look at. `diagram.mjs` now writes `.shipshape/<name>-preview.png`.
+
+- 2026-12-13 (a Next.js app with sample mode, and a Pygame game):
+  - A still drawn outside the browser (`"desktop": false, "mobile": false`) stopped becoming the hero when phone-only heroes came in. `capture.mjs` uses it again.
+  - Adding a row in sample mode crashed the page: the in-memory client doesn't fill in column defaults. Give it a list of defaults per table and apply them on insert.
+  - For a game, a script can play it: search over key presses with the game's own classes, then feed the winning keys to the real main loop and save frames. Slow the clock to match the video, so on-screen times are right.
+  - Labeled close-ups work on a still too: serve a page with the picture as the focus's background, and put the marked parts inside the focus.
+  - In a recording with a still background, `img2webp` is far smaller than whole-frame WebP (4 MB against 25). Give held frames their own duration: it drops repeats.
+  - `check.mjs` counted an unused starter test and missed a Django app's `tests.py`, so a cleanup lowered the score. It counts `tests.py` now, unless it's the empty starter.
+  - Sample data that counts from today puts classes on a Sunday if that's when you capture. Start the server from a script in `.shipshape/` that pins `today` to a weekday.
+  - Each close-up gets its own browser session, so one behind a login needs the login steps and then a `goto`.
 
 - 2026-12-09 (runs as a new user on a Python CLI, an npm library, a Django/Wagtail site, an Expo app and an MV2 Chrome extension):
   - A Django debug page was saved as the home screenshot twice, and its environment dump put a personal email in the image. `capture.mjs` now warns on HTTP 4xx/5xx, never saves a Django, Werkzeug, Rails or Laravel debug page, and names the page when `waitFor` times out.
@@ -60,3 +73,10 @@ Rules for this file:
 
 - 2026-12-07: in a copy of a team project, `check.mjs` scored the team's original repo, because gh's default remote was `upstream`. It now reads the repo `origin` points to. Pass `-R owner/repo` to every `gh` command in such repos.
 - 2026-12-07: `check.mjs` missed a Mapbox token that GitHub then blocked. It now reports Mapbox tokens (public ones as low).
+
+- 2026-12-13 (a Spring Boot class project):
+  - `check.mjs` doesn't see Spring's `${DB_PASSWORD}` in `application.properties`, so it says no env vars are used.
+  - JUnit 4 classes are skipped silently when the project only runs JUnit 5. Compare the number of test classes with the number that ran.
+  - On macOS, `./mvnw` without `JAVA_HOME` can hang at full CPU on the `/usr/bin/java` stub. Set `JAVA_HOME` first.
+  - Open a few pages signed out as well: that's how missing access checks show up, and the README should say so.
+  - Before testing an app that sends email, empty its mail login so nothing real goes out.

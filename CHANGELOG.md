@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+Fixes from running v0.8.0 on 13 of my own repos.
+
+### Changed
+- README, gallery and social card: my six apps' scores after a second run with v0.8 (90–95), and their new heroes.
+
+### Fixed
+- Hero images could end in a pale line along the bottom edge.
+- Screens drawn by a script, like a Swing or Pygame app's, can be the hero again.
+- `check.mjs` catches an email account's password written into mail code.
+- `check.mjs` counts Django's `tests.py` as tests, scores JUnit files by the tests in them, and counts images sized in percent.
+- `FILM.md`: which selectors work inside a cutout, and what `letters()` measures from. New lessons from class projects, a game and a Swing app.
+
 ## 0.8.0 (2026-12-12)
 
 Feature close-ups: one part of the app at a time, big enough to read, with labels that say what it does.

@@ -1,4 +1,4 @@
-// Used by gallery.mjs: Listening Hub's README before and after a Shipshape run, drawn as
+// Used by gallery.mjs: Listening Hub's README before and after Shipshape, drawn as
 // GitHub repo pages. `code` is the folder that holds the repos (for the hero image).
 import fs from "node:fs";
 
@@ -42,9 +42,9 @@ export function readmeWindows(code) {
   const after = `
   <div style="text-align:center">
     <div style="font-size:31px;font-weight:600;border-bottom:1px solid ${gh.border};padding-bottom:8px;margin-bottom:12px">Listening Hub</div>
-    <p style="margin:0 auto 10px;font-weight:600;max-width:640px">My Spotify week as a record sleeve: top songs, top artists and when I listen, restyled every week from the #1 song's cover.</p>
+    <p style="margin:0 auto 10px;font-weight:600;max-width:640px">My Spotify week as a record sleeve, plus the two tools I DJ with: one picks the songs I share, the other puts a set in mixing order.</p>
     <p style="margin:0 0 10px;color:${gh.link}">Live site · How it works · Run it locally</p>
-    <div style="margin-bottom:16px">${badge("Next.js 16", "#000")}${badge("TypeScript", "#3178C6")}${badge("Supabase", "#3FCF8E")}${badge("Spotify Web API", "#1DB954")}</div>
+    <div style="margin-bottom:16px">${badge("CI passing", "#2da44e")}${badge("Next.js 16", "#000")}${badge("Supabase", "#3FCF8E")}${badge("Spotify Web API", "#1DB954")}</div>
     <img src="${png(`${code}/listening-hub/docs/readme/hero.png`)}" style="width:100%;border-radius:8px;display:block">
   </div>`;
 

@@ -24,9 +24,10 @@ Write `.shipshape/film/cuts.mjs` (see `templates/film/cuts.example.mjs`) and run
 
 - `open(path, waitFor)`: go to a page and let it settle.
 - `cut(name, selector, { key: selector inside it }, { pad, keepMouse })`: screenshot one element. The inner selectors are measured: `BOX.name.key` is `[x, y, w, h]` in app pixels.
+  Inner selectors are plain CSS or `text=…` only: `>>` and Playwright's own pseudo-classes don't work there (`tr:first-child td:last-child` does).
   `"text=flow 71"` as an inner selector measures just those words inside a longer line. Don't name a part `w`, `h` or `dpr`.
   `"iframe >> li:last-child"` reaches into a frame, like a live preview.
-- `letters(selector, text)`: where each typed letter ends, for a typing shot.
+- `letters(selector, text)`: where each typed letter ends, for a typing shot. It measures from the field itself, so add the field's own box (measure it as an inner selector) when the cutout is bigger than the field.
 - `page` (Playwright) and `step({...})` (the same steps as `flow`) to click and type between cuts.
 
 Don't know the selectors yet? Make the first run a look around: `cut` each page's whole `main` and `console.log` what you need from `page`. The real screens often change the shot plan, and that's fine.
