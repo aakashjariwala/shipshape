@@ -252,6 +252,17 @@ test("committed dependencies are a safety issue and not scanned for secrets", ()
   assert.deepEqual(json.secrets, []);
 });
 
+test("a mailbox password written into mail code blocks publishing; env vars and placeholders don't", () => {
+  const pw = "q".repeat(16);
+  const { json } = check(makeRepo({ ...polished, "Mail.java": `return new PasswordAuthentication("app@example.com", "${pw}");\n`, "mail.py": `server.login("app@gmail.com", "${pw}")\n` }));
+  const found = json.secrets.filter((x) => x.kind === "Email account password");
+  assert.deepEqual(found.map((x) => [x.file, x.severity]).sort(), [["Mail.java", "high"], ["mail.py", "high"]]);
+  assert.ok(found.every((x) => !x.preview.includes("q".repeat(3))), "never prints the password");
+  assert.ok(issue(json, "secrets"));
+  const ok = check(makeRepo({ ...polished, "Mail.java": 'new PasswordAuthentication(user, pass); new PasswordAuthentication("app@example.com", "your-password");\n', "e2e.py": 'page.login("a@example.com", "demo-password-1")\n' })).json;
+  assert.equal(ok.secrets.find((x) => x.kind === "Email account password"), undefined);
+});
+
 test("a hard-coded secret is 'possible', not a blocker", () => {
   const { json } = check(makeRepo({ ...polished, "settings.py": `SESSION_SECRET = "${"q".repeat(24)}"\n` }));
   assert.equal(json.secrets.find((x) => x.kind === "Hard-coded secret").severity, "possible");

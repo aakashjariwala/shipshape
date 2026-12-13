@@ -315,6 +315,8 @@ const patterns = [
   ["Private key", /-----BEGIN (RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/],
   ["Mapbox token", /\b[ps]k\.eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}/],
   ["JWT", /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/],
+  // A mailbox login written into the code: JavaMail's PasswordAuthentication, or smtplib's login with a Gmail app password.
+  ["Email account password", /\bPasswordAuthentication\(\s*"[^"\s]+@[^"\s]+"\s*,\s*"(?!your|xxx|changeme|example|password")[^"\s]{8,}"|\.login\(\s*["'][^"'\s]+@gmail\.com["']\s*,\s*["'](?:[a-z]{16}|(?:[a-z]{4} ){3}[a-z]{4})["']/],
   ["Hard-coded secret", /\b[A-Z0-9_]*(SECRET|TOKEN|PASSWORD|PRIVATE_KEY|API_KEY)[A-Z0-9_]*\s*[:=]\s*["']?(?!process|import|os\.|\$\{|<|your|xxx|changeme|example)[A-Za-z0-9/+_.-]{16,}/],
 ];
 const skipFile = /(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|\.min\.js|\.map|\.snap|\.svg)$/;
