@@ -12,6 +12,7 @@ Feature close-ups: one part of the app at a time, big enough to read, with label
 - `--only` and `--frame-only` work on features. The README template uses close-ups under **Features**.
 
 ### Fixed
+- **Demo films play at full speed in Safari and on iPhones.** They played at about a quarter of their speed and kept slowing down, because each frame of an animated WebP takes Safari longer to decode than the one before. `film.mjs render` now also writes `demo.avif` (Shipshape's own film went from 7.1 MB to 1.7 MB), and the README template shows it in a `<picture>` with the WebP for older browsers. Needs an ffmpeg with an AV1 encoder; without one it warns. To fix a README made with 0.7.0, render the film again and use the new markup.
 - A page's `waitFor` can sit behind its `before` steps, like a page after a login. It used to time out.
 
 ## 0.7.0 (2026-12-12)

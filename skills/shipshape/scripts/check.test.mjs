@@ -289,6 +289,9 @@ test("an animated WebP counts as a demo, a still one doesn't", () => {
   const run = (file) => item(check(makeRepo({ ...polished, "README.md": goodReadme.replace("demo.gif", "demo.webp"), "docs/readme/demo.webp": file })).json, "shows.demo").points;
   assert.equal(run(webp("x", "ANIM")), 3);
   assert.equal(run(webp("y", "VP8 ")), 0);
+  const both = goodReadme.replace(/!\[[^\]]*\]\([^)]*demo\.gif\)|<img[^>]*demo\.gif[^>]*>/, '<picture>\n  <source type="image/avif" srcset="docs/readme/demo.avif">\n  <img src="docs/readme/demo.webp" alt="A task is added and checked off" width="100%">\n</picture>');
+  assert.match(both, /demo\.avif/);
+  assert.equal(item(check(makeRepo({ ...polished, "README.md": both, "docs/readme/demo.avif": "x", "docs/readme/demo.webp": webp("x", "ANIM") })).json, "shows.demo").points, 3);
 });
 
 test("a secret only on another branch is reported as such, with the score underneath the cap", () => {

@@ -4,7 +4,7 @@
 //   node film.mjs cut     run .shipshape/film/cuts.mjs against the app: cutouts, their boxes, the app's fonts
 //   node film.mjs sheet   draw the film as a sheet of frames and check it
 //                         --from=4 --to=5.2  one move, up close      --at=4.7  one frame, full size
-//   node film.mjs render  write docs/readme/demo.webp and .shipshape/demo.mp4
+//   node film.mjs render  write docs/readme/demo.avif, demo.webp (for older browsers) and .shipshape/demo.mp4
 //
 // --config=<path>  the capture config to take the app's start command from (default .shipshape/capture.json)
 // The film itself is .shipshape/film/film.html: a page with DUR (seconds) and render(t).
@@ -293,6 +293,11 @@ async function render() {
     }
     if (result.webpMB > MAX_MB) result.warnings.push(`demo.webp is ${result.webpMB} MB. Full-frame motion is the usual cause: blur or dim what moves behind the text, or shorten the film.`);
     result.files.push(rel(webp));
+    const avif = path.join(outDir, "demo.avif");
+    if (writeAvif(ffmpeg, path.join(framesDir, "f%05d.jpg"), height, avif)) {
+      result.avifMB = Number((fs.statSync(avif).size / 1e6).toFixed(1));
+      result.files.unshift(rel(avif));
+    } else result.warnings.push("No demo.avif, so the film will play slowly in Safari and on iPhones, where a long animated WebP slows down with every frame. Install an ffmpeg with an AV1 encoder (libsvtav1 or libaom-av1) and render again.");
     if (ffmpeg) {
       const mp4 = path.join(workDir, "demo.mp4");
       // A little noise keeps dark gradients from banding.
@@ -304,6 +309,24 @@ async function render() {
     await browser.close();
     fs.rmSync(framesDir, { recursive: true, force: true });
   }
+}
+
+// Safari takes longer to decode each frame of an animated WebP than the one before (35 ms at the start of a 14 s film,
+// 570 ms at the end), so it played at a quarter of its speed.
+// AVIF keeps up, as long as it's 8-bit with a whole frame every half second (10-bit or fewer whole frames stalled).
+function writeAvif(ffmpeg, frames, height, file) {
+  fs.rmSync(file, { force: true });
+  if (!ffmpeg) return false;
+  for (const encoder of [["libsvtav1", "-preset", "4"], ["libaom-av1", "-cpu-used", "5", "-row-mt", "1"]]) {
+    try {
+      execFileSync(ffmpeg, ["-y", "-loglevel", "error", "-framerate", String(MP4_FPS), "-i", frames, "-vf", `fps=${README_FPS},scale=${README_WIDTH}:${height}:flags=lanczos:out_color_matrix=bt709:out_range=tv`,
+        "-c:v", ...encoder, "-crf", "30", "-g", String(README_FPS / 2), "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", file], { stdio: "ignore" });
+      return true;
+    } catch {
+      fs.rmSync(file, { force: true });
+    }
+  }
+  return false;
 }
 
 // ---------------------------------------------------------------- run

@@ -115,7 +115,7 @@ While fixing one page or feature, `--only=<name>[,<name>]` retakes just those an
 
 Optional knobs for the recording: `gifWidth` (default 960, or 400 when `demoViewport` is phone-sized), `gifFps` (default 20), `desktopViewport`, `demoViewport`. The demo is recorded at 2x with each frame's real timing, and the GIF drops to 15 or 12 fps on its own if it would pass 8 MB. Leave `gifWidth` alone: a GIF narrower than the README column gets scaled up and looks blurry. If it's still too big, check for ambient animation (drifting background glows, shimmer): `"reducedMotion": true` records with prefers-reduced-motion on. Otherwise shorten the flow, cut long scrolls, or pause videos playing in the page.
 
-Outputs: `docs/readme/<page>.png` (browser frame), `<page>-mobile.png` (phone frame), `feature-<name>.png` (labeled close-up), `hero.png`, `social-preview.jpg` (1280×640, for GitHub's social preview), `demo.webp` (film) or `demo.gif` (recording). Also `.shipshape/demo.mp4` (for LinkedIn/X posts, not committed).
+Outputs: `docs/readme/<page>.png` (browser frame), `<page>-mobile.png` (phone frame), `feature-<name>.png` (labeled close-up), `hero.png`, `social-preview.jpg` (1280×640, for GitHub's social preview), `demo.avif` + `demo.webp` (film) or `demo.gif` (recording). Also `.shipshape/demo.mp4` (for LinkedIn/X posts, not committed).
 
 ### 5. Write the README
 Follow `$SKILL/templates/README.template.md`. Rules:

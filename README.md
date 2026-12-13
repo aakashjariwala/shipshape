@@ -8,7 +8,10 @@
 
 [What you get](#what-you-get) · [Safe by default](#safe-by-default) · [Works with](#works-with) · [Install](#install) · [Use](#use) · [How it works](#how-it-works) · [Changelog](CHANGELOG.md)
 
-<img src="docs/demo.webp" alt="Six plain repos on a dark wall, scoring 19 to 46. The camera lands on a bakery's repo and /shipshape runs. Its text-only README opens, and a hero image, screenshots, phone shots and a diagram drop into place while its score climbs from 46 to 80. The camera pulls back as the other five repos turn over to show their new images, with scores of 75 to 85." width="100%">
+<picture>
+  <source type="image/avif" srcset="docs/demo.avif">
+  <img src="docs/demo.webp" alt="Six plain repos on a dark wall, scoring 19 to 46. The camera lands on a bakery's repo and /shipshape runs. Its text-only README opens, and a hero image, screenshots, phone shots and a diagram drop into place while its score climbs from 46 to 80. The camera pulls back as the other five repos turn over to show their new images, with scores of 75 to 85." width="100%">
+</picture>
 
 <sub>Six of my repos, with their real before and after scores from the README alone. The apps run on sample data, and the bakery's READMEs are trimmed and rearranged to fit.</sub>
 
@@ -39,7 +42,7 @@ It has also run on my six college projects, in stacks a long way from Next.js: R
 
 - **Real screenshots, not mockups.** Playwright drives your app on desktop and phone, then puts each shot in a browser or phone frame that matches the page, light or dark. The hero image and social card sit on a deep shade of your app's own color, read from its buttons and nav bar, so your repos don't all share one gradient.
 - **Close-ups of the features that matter.** One part of the app at a time, sharp and on its own background, with short labels pointing at the real elements in it. They stay readable on a phone, where a whole page doesn't.
-- **A short demo film**, not a screen recording: 3 or 4 shots planned around what your app does, made from sharp pieces of its real UI, with a headline for each. It plays in the README as an animated WebP and comes as a 1080p MP4 for LinkedIn or X. Apps that don't suit one get a plain recording as a GIF.
+- **A short demo film**, not a screen recording: 3 or 4 shots planned around what your app does, made from sharp pieces of its real UI, with a headline for each. It plays in the README on its own and comes as a 1080p MP4 for LinkedIn or X. Apps that don't suit one get a plain recording as a GIF.
 - **A social preview card** (1280×640) for when the repo link gets shared.
 - **A README** with a pitch, features next to their screenshots, an architecture diagram, setup steps and an env var table, each claim checked against the code. The diagram is drawn from Mermaid as light and dark SVGs in your app's color, so GitHub shows it without its pan and zoom controls.
 - **An honest score (0–100)** before and after, in five areas of 20: first impression, shows the work, easy to run, engineering, and depth. The script measures what it can (about 60 points) and Claude grades the rest against a written guide, citing evidence for each grade. You see how you compare with [pinned benchmark repos](skills/shipshape/benchmarks.json) and the three changes worth the most points. A README run usually lands a repo in the 70s or low 80s. Past that takes tests, CI and the reasons behind the build.
