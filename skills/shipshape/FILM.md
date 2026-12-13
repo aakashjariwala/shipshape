@@ -70,4 +70,4 @@ What makes it look good:
 
 The first version always has mistakes. Expect three to six rounds, and don't render until a round finds nothing.
 
-`node "$SKILL/scripts/film.mjs" render` writes `docs/readme/demo.webp` (GitHub plays animated WebP; full color at a third of a GIF's size) and `.shipshape/demo.mp4` (1080p60, for posting). Put the WebP in the README where the demo goes, with alt text that says what happens shot by shot, and delete an old `demo.gif` it replaces. `.shipshape/film/` stays out of git, so the film can be changed later but isn't committed.
+`node "$SKILL/scripts/film.mjs" render` writes `docs/readme/demo.avif` (what nearly everyone sees, 1–2 MB), `demo.webp` (for browsers without AVIF) and `.shipshape/demo.mp4` (1080p60, for posting). Put both in the README where the demo goes, with the `<picture>` from the README template. Never the WebP alone: Safari and iPhones play a long one at a fraction of its speed. Write alt text that says what happens shot by shot, and delete an old `demo.gif` it replaces. `.shipshape/film/` stays out of git, so the film can be changed later but isn't committed.

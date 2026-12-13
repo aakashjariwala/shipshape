@@ -42,8 +42,11 @@ Two or three sentences. The problem, and what this does about it. Personal is fi
 
 ## Demo
 
-<!-- demo.webp from film.mjs, or demo.gif from a plain recording. The alt text says what happens, shot by shot. -->
-<img src="docs/readme/demo.webp" alt="A post is typed and lands in the feed, a Spanish post is translated, and its author gets a follower" width="100%">
+<!-- demo.avif and demo.webp from film.mjs (both: Safari plays the WebP slowly), or one <img> with demo.gif from a plain recording. The alt text says what happens, shot by shot. -->
+<picture>
+  <source type="image/avif" srcset="docs/readme/demo.avif">
+  <img src="docs/readme/demo.webp" alt="A post is typed and lands in the feed, a Spanish post is translated, and its author gets a follower" width="100%">
+</picture>
 
 ## How it works
 
