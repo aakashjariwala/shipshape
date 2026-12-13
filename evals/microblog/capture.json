@@ -142,6 +142,15 @@
       "mobile": false
     }
   ],
+  "features": [
+    {
+      "name": "translate",
+      "page": "explore",
+      "viewport": { "width": 640, "height": 900 },
+      "focus": "table:has(a:text('Translate')) >> nth=0",
+      "labels": [{ "at": "a:text('Translate')", "text": "Translates the post in place" }]
+    }
+  ],
   "flow": [
     {
       "goto": "/auth/login"
