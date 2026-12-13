@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.7.0 (2026-12-12)
+
+Demo films made from the app's real UI, and images in each app's own color.
 
 ### Added
 - **Demo films.** New `film.mjs` and a guide, `FILM.md`: the demo is now a film of 8–13 seconds with 3 or 4 shots, planned around what the app does and made from sharp cutouts of its real UI, instead of a screen recording. `film.mjs cut` takes the cutouts (and the app's fonts) with sample data and the privacy scan, `sheet` draws the film as one image and warns about overlaps, empty moments, freezes, soft cutouts, unreadable headlines and a loop that jumps, and `render` writes `docs/readme/demo.webp` and a 1080p60 MP4. The plain recording stays for apps that don't suit a film.
@@ -18,7 +20,7 @@
 - **No more shared violet/teal backdrop.** The hero and social card sit on a deep shade of the app's own color, read from its button, nav bar and link colors (a map or photo fooled a pixel count), with the screenshot's pixels as a fallback. `theme.accent` sets it by hand. Inline screenshots have no backdrop, just the window with a thin border; `theme.inlineBackdrop: true` brings it back.
 - **The browser frame matches the page:** light chrome around a light page, dark around a dark one.
 - **Architecture diagrams are images.** New `diagram.mjs` draws a Mermaid diagram as light and dark SVGs in the app's color, with rounded boxes and labels the lines don't cross, shown with `<picture>`. GitHub puts pan and zoom controls on every ```` ```mermaid ```` block; images have none. Mermaid is now a dependency, and `doctor.mjs --fix` installs it. 9 new tests for the color helpers (`look.mjs`). Shipshape's own README diagram is drawn this way now.
-- **Shipshape's own images match.** The README gallery, social card, demo GIF and plugin icon sit on Shipshape's green instead of the violet/teal gradient, and the gallery and demo show the repos' new heroes.
+- **Shipshape's own images match.** The README gallery, social card and plugin icon sit on Shipshape's green instead of the violet/teal gradient, and the gallery shows the repos' new heroes.
 
 ### Fixed
 - Phone-sized demos default to a 400 px GIF (was 960): a 520 px phone demo came out 7.4 MB. The size warning also names videos playing in the page.
