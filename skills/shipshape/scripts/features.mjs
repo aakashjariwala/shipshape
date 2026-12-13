@@ -95,6 +95,12 @@ export async function cropFeature(page, f, file, dpr) {
     for (const el of els) {
       const inside = el.locator(l.at).filter({ visible: true }).first();
       if ((await inside.count()) && (hit = inside)) break;
+      // "#card >> text=Total" with "#card" as the focus: the focus isn't inside itself, so look from the page.
+      const box = await el.elementHandle();
+      for (const any of await page.locator(l.at).filter({ visible: true }).all()) {
+        if (await any.evaluate((n, root) => root.contains(n), box)) { hit = any; break; }
+      }
+      if (hit) break;
     }
     if (!hit) throw new Error(`label "${l.text}": nothing visible matches "${l.at}" inside the focus`);
     const b = await hit.evaluate((n) => {
@@ -103,17 +109,59 @@ export async function cropFeature(page, f, file, dpr) {
       const plain = [...n.children].every((k) => getComputedStyle(k).display === "inline") && !n.querySelector("img,svg") && n.textContent.trim() && !/^(BUTTON|INPUT|TEXTAREA|SELECT)$/.test(n.tagName) && /^rgba\(.*, 0\)$/.test(c.backgroundColor) && !parseFloat(c.borderTopWidth);
       const words = document.createRange();
       words.selectNodeContents(n);
+      let gap = Infinity;
+      if (plain) {
+        // " · $12 profit": the dot only separates it from the text before it, so it isn't part of the target.
+        const nodes = (root) => { const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), out = []; while (w.nextNode()) if (w.currentNode.data.trim()) out.push(w.currentNode); return out; };
+        // One piece of text can be several nodes ("· ", "$12", " profit"), and React writes it that way.
+        const own = nodes(n), skip = /[\s·•|,–—-]/;
+        const starts = own.map((t) => [...t.data].findIndex((ch) => !skip.test(ch))), i = starts.findIndex((at) => at >= 0), j = starts.findLastIndex((at) => at >= 0);
+        if (i >= 0) {
+          const last = own[j].data;
+          let end = last.length;
+          while (skip.test(last[end - 1])) end--;
+          words.setStart(own[i], starts[i]);
+          words.setEnd(own[j], end);
+        }
+        // How close the next words on the same line are, so the ring can stay clear of them.
+        const at = words.getBoundingClientRect();
+        for (const t of nodes(n.parentElement)) {
+          if (own.includes(t)) continue;
+          const other = document.createRange();
+          other.setStart(t, t.data.length - t.data.trimStart().length);
+          other.setEnd(t, t.data.trimEnd().length);
+          for (const o of other.getClientRects()) {
+            if (o.width && o.top < at.bottom - 2 && o.bottom > at.top + 2) gap = Math.min(gap, Math.max(0, o.left >= at.right - 1 ? o.left - at.right : at.left - o.right));
+          }
+        }
+      }
       const r = (plain ? words : n).getBoundingClientRect();
-      return { x: r.x + scrollX, y: r.y + scrollY, w: r.width, h: r.height, radius: parseFloat(c.borderTopLeftRadius) || 0,
+      return { gap: gap === Infinity ? null : gap, x: r.x + scrollX, y: r.y + scrollY, w: r.width, h: r.height, radius: parseFloat(c.borderTopLeftRadius) || 0,
         // A button or field already has an outline of its own; a second one around it is clutter.
         control: n.matches("button,input,textarea,select,[role=button],[role=radio],[role=tab],[role=switch]") && (!/^rgba\(.*, 0\)$/.test(c.backgroundColor) || parseFloat(c.borderTopWidth) > 0) };
     });
     const left = Math.max(0, b.x - x), top = Math.max(0, b.y - y);
     const right = Math.min(clip.width, b.x + b.w - x), bottom = Math.min(clip.height, b.y + b.h - y);
     if (right <= left || bottom <= top) throw new Error(`label "${l.text}": "${l.at}" is outside the focus`);
-    targets.push({ x: left, y: top, w: right - left, h: bottom - top, radius: b.radius, control: b.control });
+    targets.push({ x: left, y: top, w: right - left, h: bottom - top, radius: b.radius, control: b.control, gap: b.gap });
   }
   await page.screenshot({ path: file, clip, fullPage: true, animations: "disabled" });
+  // Everything written inside the crop, for the privacy scan: the focus, and anything else drawn over or between it.
+  const text = await page.evaluate(({ x, y, width, height }) => {
+    const shows = (b) => b.width && b.left + scrollX < x + width && b.right + scrollX > x && b.top + scrollY < y + height && b.bottom + scrollY > y;
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), r = document.createRange(), blocks = new Set();
+    while (walk.nextNode()) {
+      const n = walk.currentNode;
+      if (!n.data.trim()) continue;
+      r.selectNodeContents(n);
+      if (![...r.getClientRects()].some(shows)) continue;
+      let block = n.parentElement;
+      while (block.parentElement && getComputedStyle(block).display.startsWith("inline")) block = block.parentElement;
+      blocks.add(block);
+    }
+    const fields = [...document.querySelectorAll("input:not([type=password]),textarea")].filter((f) => shows(f.getBoundingClientRect())).map((f) => f.value);
+    return [...blocks].map((b) => b.innerText).concat(fields).join("\n");
+  }, clip);
   const look = await handles[0].evaluate((el, [x, y, right, bottom]) => {
     const c = getComputedStyle(el);
     // Where the crop's corner is also the rounded corner of a box around it, that box's surroundings show: round it off.
@@ -131,7 +179,7 @@ export async function cropFeature(page, f, file, dpr) {
     }
     return { font: c.fontFamily, color: c.color, behind: behind ?? "rgb(255, 255, 255)", radii };
   }, [clip.x, clip.y, clip.x + clip.width, clip.y + clip.height]);
-  return { w: clip.width, h: clip.height, dpr, cut, targets, ...look };
+  return { w: clip.width, h: clip.height, dpr, cut, targets, text, ...look };
 }
 
 /** The page's @font-face rules for one font, with the files it loaded written into them. `loaded`: url → Buffer. */
@@ -164,19 +212,27 @@ export function spread(wants, sizes, gap, from, to) {
  * Which side of the crop each label goes on. `ink[i][side]` is how much of the app a line from target i to that
  * side runs over (edges crossed, see readCrop): a line through other text is worse than a longer one. Labels
  * beside a wide crop shrink it, and ones above or below a tall crop make it taller, so those cost a little too.
+ * Labels on both the left and the right squeeze the crop from two sides, so the sides are picked together.
  */
+const BOTH_SIDES = 2.5;
 export function sidesFor({ w, h }, targets, ink, wanted = []) {
   const wide = w / h > 1.5;
-  return targets.map((t, i) => {
-    if (wanted[i]) return wanted[i];
+  const costs = targets.map((t, i) => {
     const cost = {
       right: (w - t.x - t.w) / w * 3 + (wide ? 1.6 : 0),
       left: t.x / w * 3 + (wide ? 1.6 : 0) + 0.12,
       bottom: (h - t.y - t.h) / h * 3 + (wide ? 0 : 1.6),
       top: t.y / h * 3 + (wide ? 0 : 1.6),
     };
-    return Object.keys(cost).reduce((a, b) => (cost[b] + ink[i][b] < cost[a] + ink[i][a] ? b : a));
+    return wanted[i] ? { [wanted[i]]: 0 } : Object.fromEntries(Object.entries(cost).map(([side, c]) => [side, c + ink[i][side]]));
   });
+  // With one of left and right ruled out, or with both allowed for a price: whichever is cheapest over all labels.
+  const pick = (without) => {
+    const sides = costs.map((c) => Object.keys(c).filter((s) => s !== without || Object.keys(c).length === 1).reduce((a, b) => (c[b] < c[a] ? b : a)));
+    const total = sides.reduce((sum, s, i) => sum + costs[i][s], 0) + (sides.includes("left") && sides.includes("right") ? BOTH_SIDES : 0);
+    return { sides, total };
+  };
+  return [pick(), pick("left"), pick("right")].reduce((a, b) => (b.total < a.total ? b : a)).sides;
 }
 
 /**
@@ -199,8 +255,10 @@ export function layoutFeature({ w, h, targets }, sizes, sides) {
 
   const rings = targets.map((t) => {
     // Just outside the target, but never past the crop's edge by more than a hair.
-    const out = t.control ? 0 : 5, x = crop.x + t.x * scale - out, y = crop.y + t.y * scale - out;
-    return { x, y, w: t.w * scale + out * 2, h: t.h * scale + out * 2, radius: Math.min((t.radius ?? 0) * scale + out, (t.h * scale + out * 2) / 2) || 6, hidden: Boolean(t.control) };
+    const out = t.control ? 0 : 5, y = crop.y + t.y * scale - out;
+    // Beside other words on the same line, the ring comes in closer so it doesn't cut through them.
+    const beside = Math.max(2, Math.min(out, (t.gap ?? Infinity) * scale - 3)), sideways = out ? beside : 0, x = crop.x + t.x * scale - sideways;
+    return { x, y, w: t.w * scale + sideways * 2, h: t.h * scale + out * 2, radius: Math.min((t.radius ?? 0) * scale + out, (t.h * scale + out * 2) / 2) || 6, hidden: Boolean(t.control) };
   });
   const labels = [];
   for (const side of ["left", "right", "top", "bottom"]) {
@@ -235,6 +293,7 @@ export function layoutFeature({ w, h, targets }, sizes, sides) {
 export function featureWarnings(f, { scale, crop, labels }, shot, ink) {
   const out = [], at = `feature "${f.name}"`;
   if (scale < 0.8) out.push(`${at}: the focus is ${Math.round(shot.w)}x${Math.round(shot.h)}, so it's shrunk to ${Math.round(scale * 100)}% and its text will be hard to read. Focus on a smaller part, or set "viewport" narrower.`);
+  else if (scale < 1 && labels.some((l) => l.side === "left") && labels.some((l) => l.side === "right")) out.push(`${at}: labels on both the left and the right squeeze the app to ${Math.round(scale * 100)}%. Point them at things near the same side, or keep one.`);
   else if (crop.w < WIDTH * 0.4 && crop.h > crop.w * 1.5) out.push(`${at} is tall and narrow, so the image is mostly empty. Focus on a smaller part, or set "height" to show just its top.`);
   if ((f.labels ?? []).length > MAX_LABELS) out.push(`${at} has ${f.labels.length} labels. Past ${MAX_LABELS} nobody reads them: keep the ones that explain the feature.`);
   labels.forEach((l, i) => { if (ink[i][l.side] > 5) out.push(`${at}: the line from "${f.labels[i].text}" runs over other parts of the app. Point it at something nearer the edge, try another "side", or focus on a smaller part.`); });

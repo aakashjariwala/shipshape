@@ -143,3 +143,38 @@ test("a crop: height cuts it short, and a wrong selector is named", async (t) =>
   await assert.rejects(cropFeature(page, { name: "x", focus: "#card", labels: [{ at: "#nope", text: "Nope" }] }, file, 2), /"Nope".*#nope/);
   await assert.rejects(cropFeature(page, { name: "x", focus: "#card", height: 50, labels: [{ at: "#go", text: "Go" }] }, file, 2), /outside the focus/);
 });
+
+test("labels: a selector that starts at the focus works, and a ring keeps clear of the words beside it", async (t) => {
+  if (!browser) return t.skip("no Chromium");
+  await page.setContent(`<div id="row" style="width:300px;font:16px sans-serif"><b>$144</b><span id="sold"> · 12 sold</span><span id="profit"> · $106 profit</span></div><div id="other"><i>$9 profit</i></div>`);
+  await page.evaluate(() => document.querySelector("#profit").replaceChildren(" · ", "$106", " profit")); // three text nodes, as React writes it
+  const take = (at) => cropFeature(page, { name: "x", focus: "#row", labels: [{ at, text: "Profit" }] }, file, 2).then((s) => ({ ...s, target: s.targets[0] }));
+  const plain = await take("#profit"), chained = await take("#row >> text=/profit/");
+  assert.deepEqual(chained.target, plain.target);
+  await assert.rejects(take("#other >> text=/profit/"), /inside the focus/);
+  const box = await page.locator("#profit").boundingBox(), sold = await page.locator("#sold").boundingBox();
+  assert.ok(plain.target.w < box.width - 5, "the separator in front isn't part of the target");
+  assert.ok(plain.target.gap > 0);
+  const layout = layoutFeature(plain, [{ w: 60, h: 30 }], ["right"]), end = layout.crop.x + (sold.x + sold.width - (await page.locator("#row").boundingBox()).x) * layout.scale;
+  assert.ok(layout.rings[0].x > end, `the ring starts after "sold" (${layout.rings[0].x} > ${end})`);
+});
+
+test("a crop: its text is what the crop shows, popups over it included, and not the rest of the page", async (t) => {
+  if (!browser) return t.skip("no Chromium");
+  await page.setContent(`<div id="card" style="width:300px;height:100px"><p>12 <b>Example</b> St</p></div>
+    <div style="position:absolute;left:20px;top:60px">from a popup</div><p style="margin-top:200px">far below</p>`);
+  const { text } = await cropFeature(page, { name: "x", focus: "#card" }, file, 2);
+  assert.match(text, /12 Example St/);
+  assert.match(text, /from a popup/);
+  assert.doesNotMatch(text, /far below/);
+});
+
+test("sides: two labels share a side when that costs little, so the crop isn't squeezed from both", () => {
+  const free = { left: 0, right: 0, top: 0, bottom: 0 }, crop = { w: 400, h: 380 };
+  const targets = [{ x: 300, y: 60, w: 80, h: 20 }, { x: 120, y: 300, w: 140, h: 20 }]; // the second is a little nearer the left
+  assert.deepEqual(sidesFor(crop, [targets[1]], [{ ...free, top: 9, bottom: 9 }]), ["left"]);
+  assert.deepEqual(sidesFor(crop, targets, [free, { ...free, top: 9, bottom: 9 }]), ["right", "right"]);
+  // Not when the shared side would cross other text, and never over a side that was asked for.
+  assert.deepEqual(sidesFor(crop, targets, [{ ...free, left: 20, top: 20, bottom: 20 }, { ...free, right: 20, top: 20, bottom: 20 }]), ["right", "left"]);
+  assert.deepEqual(sidesFor(crop, targets, [free, free], ["left", "right"]), ["left", "right"]);
+});

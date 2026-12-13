@@ -191,8 +191,9 @@ export function createApp({ cfg, repoRoot, workDir, baseUrl, result, fail }) {
   }
 
   /** Personal data in what the page shows (see privacy.mjs). cfg.privacy.allow lists text that's fine to show. */
-  async function scanPage(page, where) {
-    const text = (await page.innerText("body").catch(() => "")) ?? "";
+  /** `shown`: the text to scan, for a close-up that shows only part of the page. */
+  async function scanPage(page, where, shown) {
+    const text = shown ?? (await page.innerText("body").catch(() => "")) ?? "";
     for (const f of scanText(text, cfg.privacy?.allow ?? [])) {
       if (!result.privacy.some((x) => x.kind === f.kind && x.match === f.match)) result.privacy.push({ where, ...f });
     }
