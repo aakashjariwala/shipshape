@@ -29,6 +29,11 @@ Rules for this file:
 - Seeded demo data ages: "3 years ago" on every row looks abandoned. Shift the dates to now in the throwaway database, and say so
 - To check a demo, pull frames from the MP4 by time (`ffmpeg -ss`), not every Nth frame: frames pile up during loading spinners, so a sample by count shows mostly those.
 - Dev servers can rewrite generated files that are tracked (type declarations, route trees). Check `git status` before committing and revert what the server wrote.
+- Check that the default branch still holds a buildable project before planning: a cleanup commit can delete the real project folder and leave a solution or manifest pointing at nothing. Restore the files from history in their own commit, without committed build output, and say so first in the report.
+- A Windows-only desktop app (WinForms, WPF on .NET Framework) can't run on macOS. The honest route to screenshots is a render harness on a `windows-latest` Actions runner in a fork (`DrawToBitmap` per tab, made-up rows in a throwaway database); that's outward-facing, so offer it in the plan. Without it, frame only the screenshots already in the repo.
+- A still that already has its own OS title bar gets a second window frame from capture. Crop the title bar off the raw image first (`ffmpeg -vf crop=iw:ih-<bar>:0:<bar>`).
+- In Mermaid labels, a Windows path's backslashes render doubled and the long word wraps mid-name. Describe the location in words ("in the AppData folder") and keep the path for the README text.
+- `run.commands` only counts commands in a code block, so a project run from an IDE (open the solution, press F5) loses it even with complete steps. Don't invent CLI commands nobody ran to earn it; say why it's missing in the report.
 
 ## Promoted (kept short, for history)
 
