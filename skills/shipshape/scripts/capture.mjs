@@ -256,6 +256,8 @@ async function frameImages(browser) {
     frame = chrome((await brightness(page, hero.desktop)) > 0.55 ? "light" : "dark");
     await renderTo(page, heroHtml(hero.desktop, hero.mobile, hero.displayUrl), path.join(outDir, "hero.png"));
     if (sp) await renderTo(sp, socialHtml({ desktop: hero.desktop }), socialFile, { type: "jpeg", quality: 88 });
+    const twin = path.join(outDir, `${hero.names[0]}.png`);
+    if (!hero.mobile && fs.existsSync(twin)) result.warnings.push(`hero.png is the same screen as ${rel(twin)} (no phone shot to pair it with). Use hero.png in the README and delete ${rel(twin)}.`);
   }
   if (social) await social.close();
   await ctx.close();

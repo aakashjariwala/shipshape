@@ -13,6 +13,9 @@ Fixes from running v0.8.0 on 13 of my own repos.
 - `check.mjs` catches an email account's password written into mail code.
 - `check.mjs` counts Django's `tests.py` as tests, scores JUnit files by the tests in them, and counts images sized in percent.
 - `FILM.md`: which selectors work inside a cutout, and what `letters()` measures from. New lessons from class projects, a game and a Swing app.
+- `capture.mjs` warns when `hero.png` shows the same screen as a page screenshot, and names the file to delete.
+- `film.mjs` no longer stops with "source image cannot be decoded" when `cuts.mjs` keeps its own data on `boxes`.
+- `SKILL.md`: how to show a script or ML pipeline that has no UI, with a render script and a small local page. New lessons from a PyTorch pipeline and a Windows-only WinForms app.
 
 ## 0.8.0 (2026-12-12)
 
