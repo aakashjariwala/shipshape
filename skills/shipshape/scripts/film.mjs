@@ -185,7 +185,7 @@ async function openFilm(browser) {
   if (!ok) fail(`film.html needs DUR, render(t) and kit.js.\n${[...result.errors].join("\n")}`);
   await page.evaluate(async () => {
     for (const f of document.fonts) await f.load().catch(() => {});
-    await Promise.all(Object.keys(window.BOX ?? {}).map((n) => { const i = new Image(); i.src = `parts/${n}.png`; return i.decode(); }));
+    await Promise.all(Object.keys(window.BOX ?? {}).filter((n) => window.BOX[n]?.dpr).map((n) => { const i = new Image(); i.src = `parts/${n}.png`; return i.decode(); }));
     await Promise.all([...document.images].map((i) => i.decode().catch(() => {})));
     render(0);
   });

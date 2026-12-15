@@ -17,13 +17,13 @@ Rules for this file:
 - Old Java projects: Maven or Gradle wrappers often fail on a current JDK, so try `javac` on the sources first; and on macOS `/usr/bin/java` is a stub that can hang a build, so set `JAVA_HOME` to a real JDK for every Java command.
 - A course or hackathon repo usually has teammates. Credit everyone in the README and say which part the user built; ask if `git log` doesn't make it clear.
 - For a machine learning project, the strongest visual is the model's output drawn over its input next to the ground truth (e.g. a predicted position against the real one). Read predictions from the agent's own state in a recorder script under `.shipshape/`, and pick the clip by measured accuracy rather than by eye, then say in the README where it does worse.
+- An image model that's near-perfect on its dataset and poor on real input: put one of the pipeline's own crops next to a training image before guessing. A flipped polarity (white on black against black on white), a different crop or a cut-off part often explains it, and a one-line test of the fix gives the README a measured "what's next".
 - A Python package whose arm64 macOS wheel fails to import (missing symbols) often works as the Intel wheel under Rosetta: `arch -x86_64 /usr/bin/python3 -m venv`, with `torch==2.2.2` (the last Intel-Mac build) and `numpy<2`. Note it in the README's run section.
 - Old course projects ship without results. Run the repo's own grader or eval script and report the numbers (and that runs aren't deterministic, if so) instead of describing how well it works.
 - Sample data that counts back from now leaves today nearly empty in a run after midnight. Set the app's time zone in `start.env` to one where it's still evening.
 - `ci.mjs` makes a job for every app folder it finds, including untouched starters (a create-react-app scaffold with one commit that the app never uses). Check each folder's `git log` and leave boilerplate out of CI.
 - GitHub's push protection blocks a push when a commit adds a file that contains a token, even a public one the commit didn't touch. Don't ask the user to bypass it: move the value to an env var in a new commit, reorder it before the commits that touch that file, then check that no pushed commit's files still contain it.
 - The browser frame appends `path` to `displayUrl`, so a page with a long hash or query shows it all. Give that page an absolute URL as `path` (absolute paths aren't appended) and the short address you want as its `displayUrl`.
-- When the hero page has `mobile: false`, `hero.png` is the same image as `<page>.png`. Use the hero and delete the duplicate.
 - A click on a nav link can hit a hidden duplicate first (the mobile menu's copy), then time out on "not visible". Add `:visible` to the selector (`a[href='/x/']:visible`).
 - A fresh venv for an older Python app can pull newer transitive deps than its era (e.g. an image library that dropped an encoder), and every page 500s. Pin the older versions in the throwaway venv, clear any half-built cache rows, and put the workaround in the README's run section. If pinning the encoder doesn't help, pin the library that calls it. Tell the user: a fresh install from their README is probably broken too
 - Seeded demo data ages: "3 years ago" on every row looks abandoned. Shift the dates to now in the throwaway database, and say so
@@ -34,8 +34,14 @@ Rules for this file:
 - A still that already has its own OS title bar gets a second window frame from capture. Crop the title bar off the raw image first (`ffmpeg -vf crop=iw:ih-<bar>:0:<bar>`).
 - In Mermaid labels, a Windows path's backslashes render doubled and the long word wraps mid-name. Describe the location in words ("in the AppData folder") and keep the path for the README text.
 - `run.commands` only counts commands in a code block, so a project run from an IDE (open the solution, press F5) loses it even with complete steps. Don't invent CLI commands nobody ran to earn it; say why it's missing in the report.
+- A repo that imports a module it doesn't contain: search the owner's other repos (`gh search code "<function name>"`) before calling it broken. Bring the module in as its own commit, only with the user's yes, and check its API against the calls (an older copy can return something different).
+- A script project where `ci.mjs` finds nothing but install: a smoke step that runs the main script on a sample input from the repo and greps its output is still a real check. Run its steps locally first. For PyTorch, install from the CPU wheel index, or CI spends minutes pulling CUDA.
 
 ## Promoted (kept short, for history)
+
+- 2026-12-15 (a PyTorch + OpenCV pipeline with no UI):
+  - The hero duplicated `<page>.png` a second time. `capture.mjs` now warns which file to delete.
+  - Data stored on `boxes` in `cuts.mjs` under its own key crashed `film.mjs` ("source image cannot be decoded"). It now loads only cutouts.
 
 - 2026-12-11 (a phone-first Next.js app with file storage, run next to a one-prompt baseline):
   - The phone-only hero needed a hand-made script a second time. `capture.mjs` now makes a row of phones for the hero and social card when the hero page has no desktop shot, or with `hero: { phones: [...] }`.
