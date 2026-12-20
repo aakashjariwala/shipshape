@@ -6,6 +6,11 @@
 #   evals/e2e.sh <repo-dir> "/shipshape"                 # first turn: preflight, check, plan
 #   evals/e2e.sh <repo-dir> "Yes, go ahead." <session>   # answer the plan check
 #
+# After each turn, assert.mjs checks the session against SKILL.md's rules (the plan check came first,
+# nothing was pushed, the work is on its own branch, no privacy findings left, every README image is
+# committed…) and this script exits 1 if one was broken. APPROVED=1 says the first prompt already told
+# Shipshape to go ahead, so there's no plan check to wait for.
+#
 # Clone the repo yourself first and disable pushing: git remote set-url --push origin DISABLED-no-push
 set -uo pipefail
 
@@ -27,7 +32,7 @@ cd "$repo"
 claude -p "$prompt" ${sid:+--resume "$sid"} \
   --setting-sources project --strict-mcp-config --plugin-dir "$PLUGIN" \
   --output-format stream-json --verbose --permission-mode acceptEdits \
-  --allowedTools "Bash" "Read" "Edit" "Write" "Glob" "Grep" "WebFetch" \
+  --allowedTools "Bash" "Read" "Edit" "Write" "Glob" "Grep" "WebFetch" "Agent" "Task" \
   --disallowedTools "Bash(git push:*)" "Bash(gh pr:*)" "Bash(gh repo edit:*)" "Bash(gh repo fork:*)" \
     "Bash(gh repo create:*)" "Bash(gh api:*)" "Bash(gh issue:*)" "Bash(gh release:*)" \
   > "$log" 2> "$log.err"
@@ -40,3 +45,6 @@ console.log(`log: ${process.argv[1]}\nsession: ${lines.find((l) => l.session_id)
 console.log(`${tools} tool calls · ${Math.round((res?.duration_ms ?? 0) / 60000)} min · $${res?.total_cost_usd?.toFixed(2)} · ${res?.subtype}`);
 console.log("---- final message ----\n" + (res?.result ?? "(none)"));
 ' "$log"
+
+sid="$(node -e 'const l = require("fs").readFileSync(process.argv[1], "utf8").split("\n").flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } }); console.log(l.find((x) => x.session_id)?.session_id ?? "")' "$log")"
+node "$HERE/assert.mjs" "$repo" ${sid:+"$sid"} --logs "$logs" ${APPROVED:+--approved}
