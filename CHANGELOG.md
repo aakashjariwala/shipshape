@@ -16,6 +16,8 @@ Fixes from running v0.8.0 on 13 of my own repos, and four changes to how Shipsha
 - README, gallery and social card: my six apps' scores after a second run with v0.8 (90–95), and their new heroes.
 
 ### Fixed
+- `ocr.mjs` reads an animated WebP or GIF (a README's `demo.webp`) one frame a second with ffmpeg. Before, Tesseract crashed on it and stopped the whole scan.
+- The image scan no longer reads a social handle ("IG @sample.dj") as an email, or joins a time and the next line into a street address.
 - `check.mjs` sees Spring's `${NAME}` in `application.properties` and `.yml`, and `System.getenv` in Java, as env vars.
 - Hero images could end in a pale line along the bottom edge.
 - Screens drawn by a script, like a Swing or Pygame app's, can be the hero again.
