@@ -244,6 +244,32 @@ test("env vars need a .env.example and a mention in the README; built-ins and te
   assert.equal(item(check(makeRepo(testsOnly)).json, "run.env").points, null, "env vars set in tests don't count");
 });
 
+test("Spring's ${NAME} in application.properties and System.getenv in Java count as env vars", () => {
+  const props = "spring.datasource.url=${DB_URL:jdbc:h2:mem:demo}\nspring.datasource.password=${DB_PASSWORD}\napp.title=${spring.application.name}\n";
+  const spring = check(makeRepo({ ...polished, "src/main/resources/application.properties": props })).json;
+  assert.match(item(spring, "run.env").detail, /^2 used/, "DB_URL and DB_PASSWORD, not the property reference");
+  assert.equal(item(spring, "run.env").points, 0);
+  const yml = { ...polished, "src/main/resources/application-prod.yml": "mail:\n  password: ${MAIL_PASSWORD}\n" };
+  assert.match(item(check(makeRepo(yml)).json, "run.env").detail, /^1 used/);
+  const java = { ...polished, "src/main/java/App.java": 'class App { String k = System.getenv("API_KEY"); }\n' };
+  assert.match(item(check(makeRepo(java)).json, "run.env").detail, /^1 used/);
+  const testConfig = { ...polished, "src/test/resources/application.properties": "x=${TEST_DB}\n" };
+  assert.equal(item(check(makeRepo(testConfig)).json, "run.env").points, null, "test config doesn't count");
+});
+
+test("the output says what the score measures and who graded the review items", () => {
+  const before = check(makeRepo(polished)).json;
+  assert.match(before.about, /doesn't rate the software/);
+  assert.equal(before.gradedBy, undefined, "nothing graded yet");
+  const graded = JSON.parse(fs.readFileSync(fullReview(), "utf8"));
+  const file = path.join(tmpRoot, `graded-${Date.now()}.json`);
+  fs.writeFileSync(file, JSON.stringify({ ...graded, _gradedBy: "a separate agent" }));
+  const after = check(makeRepo(polished), "--review", file).json;
+  assert.equal(after.gradedBy, "a separate agent");
+  assert.equal(after.score, check(makeRepo(polished), "--review", fullReview()).json.score, "the note doesn't change the score");
+  assert.equal(check(makeRepo(polished), "--review", fullReview()).json.gradedBy, "not stated");
+});
+
 test("committed dependencies are a safety issue and not scanned for secrets", () => {
   const { json } = check(makeRepo({ ...polished, "node_modules/pkg/index.js": `module.exports = "${fake.aws()}";\n` }));
   assert.match(issue(json, "vendored").detail, /node_modules/);
