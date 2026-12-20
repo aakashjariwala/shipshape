@@ -2,12 +2,21 @@
 
 ## Unreleased
 
-Fixes from running v0.8.0 on 13 of my own repos.
+Fixes from running v0.8.0 on 13 of my own repos, and four changes to how Shipshape checks its own work.
+
+### Added
+- **A separate agent grades the judgment items.** About 40 of the 100 points are judgment calls, and the session that wrote the README used to grade them. Now a fresh agent does, before and after, from one brief (`reference/grading.md`), without being told what changed. The report says who graded, and that the score is about how the repo presents itself, not how good the software is.
+- **The privacy scan reads the text inside images.** `ocr.mjs` runs Tesseract on your machine over every screenshot, close-up, film cutout, and about one demo frame a second, and feeds the text to the same checks as the page text. That covers chart numbers, text in photos, and stills from desktop apps and games. `doctor.mjs --fix` installs it.
+- **End-to-end runs are checked against the rules.** `evals/assert.mjs` reads a run's logs and the repo it left behind: the plan check came first, nothing was pushed, no hook was skipped, the work is on its own branch, every README image is committed, and no privacy findings are left. `evals/e2e.sh` runs it after each turn.
 
 ### Changed
+- `SKILL.md` is about a fifth shorter. Sample mode, projects that aren't web apps, and case studies moved to `reference/` files that a run reads only when it needs them.
+- `LESSONS.md` is grouped by stack, so a run reads its own sections. Lessons that were already fixed moved to `docs/lessons-history.md`.
+- The benchmark repos were scored again with the current `check.mjs`. Their scores didn't change.
 - README, gallery and social card: my six apps' scores after a second run with v0.8 (90–95), and their new heroes.
 
 ### Fixed
+- `check.mjs` sees Spring's `${NAME}` in `application.properties` and `.yml`, and `System.getenv` in Java, as env vars.
 - Hero images could end in a pale line along the bottom edge.
 - Screens drawn by a script, like a Swing or Pygame app's, can be the hero again.
 - `check.mjs` catches an email account's password written into mail code.
