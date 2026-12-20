@@ -17,6 +17,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { createApp, findFfmpeg } from "./app.mjs";
 import { filmChecks } from "./film-checks.mjs";
+import { scanImages } from "./ocr.mjs";
 import { animatedWebp } from "./webp.mjs";
 
 const args = process.argv.slice(2);
@@ -155,7 +156,12 @@ async function cutParts() {
     fs.copyFileSync(KIT, path.join(filmDir, "kit.js"));
     const body = await page.evaluate(() => { const c = getComputedStyle(document.body), clear = (b) => /^rgba\(.*, 0\)$/.test(b); return { background: clear(c.backgroundColor) ? (clear(getComputedStyle(document.documentElement).backgroundColor) ? "rgb(255, 255, 255)" : getComputedStyle(document.documentElement).backgroundColor) : c.backgroundColor, color: c.color, font: c.fontFamily }; });
     Object.assign(result, { page: body, fonts: [...new Set(css.map((c) => c.match(/font-family:\s*([^;]+)/)?.[1]))], boxes });
-    result.files.push(...Object.keys(boxes).map((n) => rel(path.join(partsDir, `${n}.png`))));
+    const cutouts = Object.keys(boxes).map((n) => path.join(partsDir, `${n}.png`)).filter((f) => fs.existsSync(f));
+    result.files.push(...cutouts.map(rel));
+    // What the text scan can't see: text inside the cutouts themselves (charts, photos, uploads).
+    const read = await scanImages(cutouts, { allow: cfg.privacy?.allow ?? [], known: result.privacy, label: (f) => `cutout ${path.basename(f, ".png")}` });
+    result.privacy.push(...read.privacy);
+    if (read.warning) result.warnings.push(read.warning);
     await overview(browser, boxes, body.background);
   } finally {
     await browser?.close();
