@@ -7,7 +7,7 @@
 // JSON paths: `col->key` / `col->>key` in a select (`alias:col->key` too), filters and order read one level into a
 // jsonb column. Embedded selects: `alias:table(cols)` or `table!fk_col(cols)` join a related table: many-to-one when
 // the row has `<alias>_id` (or the `!fk_col`), else one-to-many on `<this table, singular>_id`. If a row in data.ts
-// already has the field, it's kept. Storage isn't covered: see SKILL.md (Adding a sample mode, storage).
+// already has the field, it's kept. Storage isn't covered: see reference/sample-mode.md (file storage).
 // If the app calls something else, the query throws with the name, so you see it in the server log.
 import { SAMPLE_USER, sampleTables, type Row, type Tables } from './data';
 
