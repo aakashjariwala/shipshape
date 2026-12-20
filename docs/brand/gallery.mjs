@@ -14,8 +14,8 @@ const social = process.argv.includes("--social");
 const out = new URL(social ? "../social-preview.jpg" : "../gallery.jpg", import.meta.url).pathname;
 const png = (f) => `data:image/png;base64,${fs.readFileSync(f).toString("base64")}`;
 const others = [
-  ["money-hub", "Money Hub", 23, 94], ["wellness-hub", "Wellness Hub", 39, 95], ["life-hub", "Life Hub", 19, 92],
-  ["microbakery", "Common Crumb", 46, 91], ["portfolio", "Portfolio", 24, 90],
+  ["money-hub", "Money Hub", 23, 88], ["wellness-hub", "Wellness Hub", 39, 89], ["life-hub", "Life Hub", 19, 89],
+  ["microbakery", "Common Crumb", 46, 91], ["portfolio", "Portfolio", 24, 83],
 ];
 
 const { window_, before, after } = readmeWindows(code);
@@ -35,7 +35,7 @@ const html = `<html><body style="margin:0"><div id="stage" style="width:1800px;$
   <div style="display:grid;grid-template-columns:1fr 64px 1.25fr;align-items:center">
     <div>${score("Before", 35, false)}<div style="opacity:.92">${window_("listening-hub", before, social ? 590 : 720)}</div></div>
     <div style="text-align:center;font-size:44px;color:#5bd6a0;padding-top:40px">→</div>
-    <div>${score("After Shipshape", 90, true)}${window_("listening-hub", after, social ? 590 : 720)}</div>
+    <div>${score("After Shipshape", 86, true)}${window_("listening-hub", after, social ? 590 : 720)}</div>
   </div>
   ${social ? "" : `<div style="margin:52px 4px 18px;font-size:22px;color:#a1a7b8">Five more of my repos:</div>
   <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:22px">
