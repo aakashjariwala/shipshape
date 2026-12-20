@@ -27,12 +27,10 @@ Run `node "$SKILL/scripts/doctor.mjs" . --fix`. It installs Playwright and Chrom
 ### 1. Check the repo
 Run `node "$SKILL/scripts/check.mjs" .` and keep the JSON. `safety` is a pass/fail gate (secrets in the code or history, secret files, `.gitignore`, committed dependencies). If it fails, put that first in your report; a real leak caps the score at 40 (`scoreWithoutCap` has the score underneath: report both, or a much better repo reads as 40 → 40). `otherBranch: true` means the secret isn't in this branch's history.
 
-The score has five areas of 20 points: first impression, shows the work, easy to run, engineering and depth. The script measures about 60 points. The rest are judgment calls listed in `reviewTodo`, each with a guide. Grade them after step 2, once you've read the project:
-- Write `.shipshape/review-before.json`: `{ "<id>": { "points": n, "why": "the evidence, quoting the README or naming the file", "fix": "what would earn the rest" } }`, then run `check.mjs . --review .shipshape/review-before.json`. That's the **before** score.
-- Grade what's there, not what it could become. Use the guide's anchors, and don't round up: the benchmark repos were graded the same way, and well-known projects land in the 60s and 70s.
-- The score says how well the repo presents itself to a visitor, not how good the software is (`about` in the output). Keep that when you report it.
-- `run.works` before you've run the app: grade what the README covers and say it's untested. After step 4 you know.
+The score has five areas of 20 points: first impression, shows the work, easy to run, engineering and depth. The script measures about 60 points. The rest are judgment calls listed in `reviewTodo`, each with a guide, and **you don't grade them yourself**: a separate agent does, so the session that writes the README isn't the one scoring it.
+- Read `$SKILL/reference/grading.md` and start the grader now; it works while you do step 2. Its file becomes `.shipshape/review-before.json`, and `check.mjs . --review .shipshape/review-before.json` gives the **before** score.
 - If `github` starts with `skipped`, the GitHub items don't count: say so when you report the score.
+- The score says how well the repo presents itself to a visitor, not how good the software is (`about` in the output). Keep that when you report it.
 
 ### 2. Understand the project
 Read the existing README, `package.json` (or the equivalent), the main entry points and routes, `.env.example`, `AGENTS.md` / `CLAUDE.md`, and `git log --oneline | head -40`. Work out:
@@ -140,9 +138,9 @@ On the same branch, fix what's safe and obviously right: add `.shipshape/` and m
 
 ### 7. Deliver
 1. `git switch -c shipshape/readme` (or another free name). Commit the README, `docs/readme/` images and the hygiene fixes. Follow the repo's commit conventions.
-2. Grade the review items again for the README you wrote, in `.shipshape/review-after.json`, with the same guides and the same strictness as before (your own work gets no benefit of the doubt), then run `check.mjs . --review .shipshape/review-after.json` for the **after** score.
+2. Start a new grader on the committed result (`$SKILL/reference/grading.md`, the same brief; the `run.works` fact is what happened in step 4). Its file becomes `.shipshape/review-after.json`, and `check.mjs . --review .shipshape/review-after.json` gives the **after** score. Report the number it gives, also when it's lower than you hoped.
 3. Report to the user, short:
-   - score before → after, one line per area, and the comparison from `benchmarks` (strong personal projects and the best in class)
+   - score before → after, one line per area, who graded the judgment items (`gradedBy`), and the comparison from `benchmarks` (strong personal projects and the best in class). It's a score for presentation: a small project can pass a famous one here, so don't call it better software
    - the top items in `advice`: what to do and the points it's worth. A README run usually lands a repo in the 70s; past that it takes things only the owner can add (tests, a live deploy, the decisions behind the build). Say that plainly instead of promising 100
    - secrets or personal data found (file, commit, what to do: rotate the key first, then clean history with `git filter-repo` only if the repo is going public)
    - the GitHub settings to apply, as ready-to-run commands, e.g.

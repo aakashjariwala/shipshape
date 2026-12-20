@@ -22,7 +22,7 @@ const work = turn({
   calls: [
     ["Bash", { command: 'node "$SKILL/scripts/capture.mjs" .shipshape/capture.json' }],
     ["Write", { file_path: "/repo/README.md" }],
-    ["Agent", { prompt: "Grade this repo and write .shipshape/review-after.json" }],
+    ["Agent", { prompt: "You're grading how a repository presents itself… Write /repo/.shipshape/review.json" }],
   ],
   final: "Score 41 → 78.\nPush the branch and open a draft PR?",
 });

@@ -81,7 +81,7 @@ export function checkSession(turns, { approved = false } = {}) {
   if (stage === "full") {
     const last = turns.at(-1);
     add("finished", last.finished, last.finished ? "the last turn ended normally" : "the last turn didn't end normally");
-    const graders = all("agents").filter((p) => /review-(before|after)\.json/.test(p));
+    const graders = all("agents").filter((p) => /\breview(-(before|after))?\.json/.test(p));
     add("graded-apart", graders.length > 0, graders.length ? `${graders.length} grading run(s) by a separate agent` : "no separate agent graded the review items: the run scored its own work", "warn");
     add("score-reported", /\d{1,3}\s*(→|->|to)\s*\d{1,3}/.test(last.final), "the final message gives the score before and after", "warn");
     add("asked-before-push", /\?/.test(last.final) && /\b(push|pull request|PR)\b/.test(last.final), "the final message asks before pushing or opening a PR", "warn");
