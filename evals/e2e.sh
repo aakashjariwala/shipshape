@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # End-to-end: one turn of a headless Claude Code session in <repo-dir>, as a new user would have it:
 # only this checkout's plugin loaded, no user settings, skills, CLAUDE.md or MCP servers.
-# Pushing and GitHub writes are blocked. Each turn costs real usage (a full run is about $2–4).
+# Pushing and GitHub writes are blocked. Each turn costs real usage (a full run with a film and the two graders is about $9).
 #
 #   evals/e2e.sh <repo-dir> "/shipshape"                 # first turn: preflight, check, plan
 #   evals/e2e.sh <repo-dir> "Yes, go ahead." <session>   # answer the plan check
