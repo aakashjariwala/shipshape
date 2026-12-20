@@ -1,0 +1,5 @@
+# Case study for a portfolio site
+
+When the user wants this project on their portfolio site, write `.shipshape/showcase.json`, following `$SKILL/templates/showcase.example.json`: the card summary, the page intro, facts (status, when, team, the user's own part), stack, why it was built, features, how it works (a flow of 2–5 boxes) and the problems worth telling. Same rules as the README: every claim true in the code and the history, plain sentences, no invented numbers. For a team project, check `git log --author` and say only what the user's own part was; ask if it's unclear. `color` is the app's own brand color, lightened if needed so it reads on a dark page.
+
+Screens name raw captures, since the portfolio frames them in its own style: capture with `"keepRaw": true` so `.shipshape/raw/<page>-desktop.png` and `-mobile.png` stay. Then run `node "$SKILL/scripts/showcase.mjs" .` and fix every problem it lists, privacy findings included: the text goes on a public page. The file stays in `.shipshape/` (not committed); the portfolio imports it from there.

@@ -7,6 +7,7 @@
 //   node check.mjs [repoDir] [--review review.json] [--github-json github.json]
 //
 // review.json:  { "first.pitch": { "points": 3, "why": "evidence", "fix": "what would earn the rest" }, … }
+//               "_gradedBy": "a separate agent" | "the same session" says who graded; it comes back as `gradedBy`.
 // github.json:  `gh repo view` fields plus ciConclusion, to score without gh (tests, offline replays).
 //
 // Read-only: it never changes the repo or GitHub.
@@ -67,7 +68,7 @@ const REVIEW = [
   ["shows", "features", "Features are explained by what they do for the user", 3,
     "3: each feature is a short, specific sentence next to the image that shows it. 1–2: a bare list of features, or tech terms instead of outcomes. 0: none."],
   ["run", "works", "Following only the README gets it running", 7,
-    "7: it started from the README alone (Shipshape ran it, so you know). 4: it needed small guesses, like a missing step or an unlisted env var. 1: it needed reading the code. 0: it couldn't be started. If nobody tried, grade what the README covers and say so in `why`."],
+    "7: it started from the README alone. 4: it needed small guesses, like a missing step or an unlisted env var. 1: it needed reading the code. 0: it couldn't be started. If nobody tried, grade what the README covers and say so in `why`."],
   ["eng", "code", "The code is easy to find your way around", 3,
     "3: clear folders and names, no leftover template or dead files, no giant files. 1–2: works but messy in places. 0: hard to follow."],
   ["depth", "decisions", "Explains the main decisions and tradeoffs", 5,
@@ -222,7 +223,11 @@ const envNames = (src) => [
 ];
 // Tests, fixtures and docs tooling don't count either: they often set env vars for the code under test.
 const NOT_APP_CODE = /node_modules|(^|\/)(templates?|tests?|__tests__|fixtures?|docs)\/|\.(test|spec)\.[^/]+$|(^|\/)test_[^/]+\.py$/;
-const appEnv = [...new Set(tracked.filter((f) => /\.(m?[jt]sx?|svelte|vue|astro|py|rb|go)$/.test(f) && !NOT_APP_CODE.test(f) && !VENDORED.test(f)).flatMap((f) => envNames(read(f))).filter((n) => n && !STD_ENV.test(n)))];
+// Spring reads them in its config files: ${DB_PASSWORD} or ${DB_PASSWORD:default} in application.properties / .yml.
+// Lowercase names with dots (${spring.datasource.url}) are other properties, not the environment.
+const springEnv = tracked.filter((f) => /(^|\/)application(-[\w.]+)?\.(properties|ya?ml)$/.test(f) && !NOT_APP_CODE.test(f) && !VENDORED.test(f))
+  .flatMap((f) => [...read(f).matchAll(/\$\{([A-Z][A-Z0-9_]*)(?::[^}]*)?\}/g)].map((m) => m[1]));
+const appEnv = [...new Set([...tracked.filter((f) => /\.(m?[jt]sx?|svelte|vue|astro|py|rb|go|java|kt)$/.test(f) && !NOT_APP_CODE.test(f) && !VENDORED.test(f)).flatMap((f) => envNames(read(f))), ...springEnv].filter((n) => n && !STD_ENV.test(n)))];
 const usesEnv = appEnv.length > 0;
 // An env file that only sets what a bundler ships to the browser anyway (VITE_, NEXT_PUBLIC_…) or harmless
 // flags isn't secret, and it documents the variables like an example file does.
@@ -470,6 +475,8 @@ console.log(
       visibility: gh?.visibility ?? "unknown",
       kind: repoKind,
       score,
+      about: "How well the repo presents itself to someone who lands on it: the README, the visuals, how easy it is to run, and the engineering a visitor can see. It doesn't rate the software itself.",
+      ...(review && { gradedBy: typeof review._gradedBy === "string" ? review._gradedBy : "not stated" }),
       cappedBy,
       ...(cappedBy && { scoreWithoutCap: uncapped }),
       measured: { points: measuredTotal, max: measuredMax },

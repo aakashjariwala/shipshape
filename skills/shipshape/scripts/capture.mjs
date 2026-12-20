@@ -20,6 +20,7 @@ import path from "node:path";
 import { createApp, findFfmpeg } from "./app.mjs";
 import { cropFeature, featureColors, featureHtml, featurePage, featureProblem, featureWarnings, fontCss, layoutFeature, measureLabels, readCrop, sidesFor } from "./features.mjs";
 import { accentFromColors, accentFromPixels, backdrop, chrome } from "./look.mjs";
+import { scanImages } from "./ocr.mjs";
 
 const args = process.argv.slice(2);
 const flag = (name) => args.find((a) => a === `--${name}` || a.startsWith(`--${name}=`));
@@ -509,6 +510,9 @@ async function recordDemo(browser) {
     result.warnings.push("The demo recorded no frames.");
     return;
   }
+  // The text scan sees each step's page; this reads what the recording itself shows, about once a second.
+  const picked = frames.reduce((a, f) => (a.length && f.t - a.at(-1).t < 1 ? a : [...a, f]), []).slice(0, 15);
+  await readImagesForPrivacy(picked.map((f) => f.file), (file) => `demo at ${(picked.find((f) => f.file === file).t - frames[0].t).toFixed(1)}s`);
 
   const ffmpeg = findFfmpeg();
   if (!ffmpeg) {
@@ -577,6 +581,24 @@ function fail(msg) {
   process.exit(1);
 }
 
+/**
+ * Reads the text inside the images (ocr.mjs) and adds what the page-text scan couldn't see to `privacy`:
+ * numbers in charts, text in photos, and stills that were drawn outside the browser.
+ */
+async function readImagesForPrivacy(files, label) {
+  if (!files.length) return;
+  const { privacy, warning } = await scanImages(files, { allow: cfg.privacy?.allow ?? [], known: result.privacy, label });
+  result.privacy.push(...privacy);
+  if (warning && !result.warnings.includes(warning)) result.warnings.push(warning);
+  result.imagesRead = (result.imagesRead ?? 0) + (warning ? 0 : files.length);
+}
+
+/** The raw screenshots behind this run's images: pages (taken now, or stills dropped into raw/) and close-ups. */
+function rawShots() {
+  const names = [...pagesToTake.flatMap((p) => [`${p.name}-desktop`, `${p.name}-mobile`]), ...featuresToTake.map((f) => `feature-${f.name}`)];
+  return names.map((n) => path.join(rawDir, `${n}.png`)).filter((f) => fs.existsSync(f));
+}
+
 // ---------------------------------------------------------------- run
 
 async function main() {
@@ -590,6 +612,7 @@ async function main() {
         if (!frameOnly) await capturePages(browser);
         if (!frameOnly && featuresToTake.length) await captureFeatures(browser);
         await frameImages(browser);
+        await readImagesForPrivacy(rawShots(), (f) => path.basename(f, ".png").replace(/-(desktop|mobile)$/, " ($1)").replace(/^feature-(.*)$/, 'feature "$1"'));
       }
       if (cfg.flow?.length && !noDemo && !frameOnly) await recordDemo(browser);
       else if (demoOnly) result.warnings.push("--demo-only, but the config has no flow.");

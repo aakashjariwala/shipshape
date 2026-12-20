@@ -3,8 +3,8 @@
 //
 //   node doctor.mjs [repoDir] [--fix] [--json]
 //
-// --fix installs what can be installed inside the skill folder (the Playwright package and its
-// Chromium). It never installs system tools (ffmpeg, gh) or touches the repo; it prints how to.
+// --fix installs what can be installed inside the skill folder (the Playwright, Mermaid and OCR
+// packages, and Chromium). It never installs system tools (ffmpeg, gh) or touches the repo; it prints how to.
 // Exit code 0 when everything required is there, 1 otherwise.
 
 import { execFileSync } from "node:child_process";
@@ -63,8 +63,17 @@ const mermaidPath = () => {
     return null;
   }
 };
-// One npm install covers both: an older install has Playwright but not Mermaid.
-if ((!playwrightPath() || !mermaidPath()) && fix) {
+// Reads the text inside screenshots for the privacy scan (ocr.mjs).
+const ocrPath = () => {
+  try {
+    requireFromSkill.resolve("@tesseract.js-data/eng/package.json");
+    return requireFromSkill.resolve("tesseract.js");
+  } catch {
+    return null;
+  }
+};
+// One npm install covers all three: an older install has Playwright but not Mermaid or the OCR package.
+if ((!playwrightPath() || !mermaidPath() || !ocrPath()) && fix) {
   const r = run("npm", ["install", "--prefix", SKILL, "--no-audit", "--no-fund"], { timeout: 300_000, shell: process.platform === "win32" });
   fixed.push({ id: "playwright", ok: r.ok, ran: npmInstall, detail: r.ok ? "" : r.out.slice(-500) });
 }
@@ -73,6 +82,12 @@ add("playwright", "Playwright package installed", pwPath, { detail: pwPath ? "" 
 add("mermaid", "Mermaid installed (draws architecture diagrams)", mermaidPath(), {
   required: false,
   detail: mermaidPath() ? "" : "diagrams fall back to a ```mermaid block",
+  fix: npmInstall,
+});
+
+add("ocr", "OCR package installed (reads text inside screenshots for the privacy scan)", ocrPath(), {
+  required: false,
+  detail: ocrPath() ? "" : "text inside images goes unchecked: charts, photos, and stills from desktop apps",
   fix: npmInstall,
 });
 

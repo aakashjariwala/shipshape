@@ -11,8 +11,8 @@ Scripts live in this skill's folder (the base directory shown when this skill lo
 
 ## Rules (never break these)
 
-- **Never capture real personal data.** Run the app in its sample / demo / local mode. If it has none and shows personal data (health, money, messages, emails, addresses), offer to add one (see **Adding a sample mode**) and wait for a yes, since that changes app code. Don't guess, and never point capture at the real database.
-- **Every privacy finding gets resolved.** `capture.mjs` scans the text on every screenshot and demo step for emails, phone numbers, card numbers and endings, addresses, ID numbers, tokens and health terms. Fix each one (sample data, `hide`, or drop the page). Add something to `privacy.allow` only when the user says it's meant to be public, like a contact email.
+- **Never capture real personal data.** Run the app in its sample / demo / local mode. If it has none and shows personal data (health, money, messages, emails, addresses), offer to add one (`$SKILL/reference/sample-mode.md`) and wait for a yes, since that changes app code. Don't guess, and never point capture at the real database.
+- **Every privacy finding gets resolved.** `capture.mjs` scans the text on every screenshot and demo step for emails, phone numbers, card numbers and endings, addresses, ID numbers, tokens and health terms, and reads each image with OCR for text the page itself doesn't hold (chart numbers, photos, stills drawn outside a browser). Fix each one (sample data, `hide`, or drop the page). Add something to `privacy.allow` only when the user says it's meant to be public, like a contact email.
 - **Never screenshot a server you didn't start.** `capture.mjs` refuses a port that's already in use. Don't work around that.
 - **Never push to the default branch, change repo visibility or edit GitHub settings** (description, topics, homepage, social image). Do the work on a new branch, then *suggest* those settings with the exact `gh` commands and let the user say yes.
 - **Never print a full secret.** The check script shows previews only. Keep it that way.
@@ -22,29 +22,29 @@ Scripts live in this skill's folder (the base directory shown when this skill lo
 ## Steps
 
 ### 0. Preflight
-Run `node "$SKILL/scripts/doctor.mjs" . --fix`. It installs Playwright and Chromium into the skill folder if they're missing (the first run takes a minute) and checks the rest. On `FAIL`, stop and tell the user the `fix:` line. On `warn`, carry on and mention it once: no `ffmpeg` means no GIF or MP4, no signed-in `gh` means the GitHub part of the score is skipped, and uncommitted changes should be committed or stashed first (ask before touching them).
+Run `node "$SKILL/scripts/doctor.mjs" . --fix`. It installs Playwright and Chromium into the skill folder if they're missing (the first run takes a minute) and checks the rest. On `FAIL`, stop and tell the user the `fix:` line. On `warn`, carry on and mention it once: no `ffmpeg` means no GIF or MP4, no OCR package means text inside images goes unchecked (`--fix` installs it; if that failed, say so in the report), no signed-in `gh` means the GitHub part of the score is skipped, and uncommitted changes should be committed or stashed first (ask before touching them).
 
 ### 1. Check the repo
 Run `node "$SKILL/scripts/check.mjs" .` and keep the JSON. `safety` is a pass/fail gate (secrets in the code or history, secret files, `.gitignore`, committed dependencies). If it fails, put that first in your report; a real leak caps the score at 40 (`scoreWithoutCap` has the score underneath: report both, or a much better repo reads as 40 → 40). `otherBranch: true` means the secret isn't in this branch's history.
 
-The score has five areas of 20 points: first impression, shows the work, easy to run, engineering and depth. The script measures about 60 points. The rest are judgment calls listed in `reviewTodo`, each with a guide. Grade them after step 2, once you've read the project:
-- Write `.shipshape/review-before.json`: `{ "<id>": { "points": n, "why": "the evidence, quoting the README or naming the file", "fix": "what would earn the rest" } }`, then run `check.mjs . --review .shipshape/review-before.json`. That's the **before** score.
-- Grade what's there, not what it could become. Use the guide's anchors, and don't round up: the benchmark repos were graded the same way, and well-known projects land in the 60s and 70s.
-- `run.works` before you've run the app: grade what the README covers and say it's untested. After step 4 you know.
+The score has five areas of 20 points: first impression, shows the work, easy to run, engineering and depth. The script measures about 60 points. The rest are judgment calls listed in `reviewTodo`, each with a guide, and **you don't grade them yourself**: a separate agent does, so the session that writes the README isn't the one scoring it.
+- Read `$SKILL/reference/grading.md` and start the grader now; it works while you do step 2. Its file becomes `.shipshape/review-before.json`, and `check.mjs . --review .shipshape/review-before.json` gives the **before** score.
 - If `github` starts with `skipped`, the GitHub items don't count: say so when you report the score.
+- The score says how well the repo presents itself to a visitor, not how good the software is (`about` in the output). Keep that when you report it.
 
 ### 2. Understand the project
 Read the existing README, `package.json` (or the equivalent), the main entry points and routes, `.env.example`, `AGENTS.md` / `CLAUDE.md`, and `git log --oneline | head -40`. Work out:
 - the one-line pitch (what it is and who it's for, in plain words, no hype)
 - the 3–6 features worth showing, and which page shows each one
 - the stack and how the parts connect (for the architecture diagram)
-- how to run it locally, and **how to run it with sample data** (look for no-keys fallbacks, seed scripts, `data/*.json`, a demo mode, MSW mocks). If there's none, see **Adding a sample mode**
+- what kind of project it is. If it isn't a web app, read its section of `$SKILL/reference/non-web.md` before planning
+- how to run it locally, and **how to run it with sample data** (look for no-keys fallbacks, seed scripts, `data/*.json`, a demo mode, MSW mocks). If there's none, see `$SKILL/reference/sample-mode.md`
 - the live URL if there is one (`gh repo view --json homepageUrl`, Vercel/Netlify config, README links)
 
 Don't ask anything yet. Questions you can't answer from the repo (at most 2, usually: who's the audience, employers or developers, and is there a live URL) go in the plan check at the end of step 3.
 
 ### 3. Plan the capture
-Read `$SKILL/LESSONS.md` first: it holds what earlier runs got wrong.
+Read `$SKILL/LESSONS.md` first, **Every run** and the sections for this repo's stack: it holds what earlier runs got wrong.
 
 Write `.shipshape/capture.json` (and make sure `.shipshape/` is in `.gitignore`):
 
@@ -77,7 +77,7 @@ Write `.shipshape/capture.json` (and make sure `.shipshape/` is in `.gitignore`)
 ```
 
 - Use `http://localhost:<port>` for `baseUrl`, not `127.0.0.1`: Next.js dev blocks its own scripts for other origins, so the page never hydrates (numbers stuck at 0, empty charts).
-- `start.env` forces sample mode. Variables set here win over `.env.local` in Next.js and Vite, so set the keys the app checks to `""` to turn its database off. Use an unusual free port.
+- `start.env` forces sample mode. Variables set here win over `.env.local` in Next.js and Vite, so set the keys the app checks to `""` to turn its database off. Empty whatever reaches outside too (mail logins, SMS, payment and webhook keys), so a test run sends nothing real. Use an unusual free port.
 - Install with the repo's own package manager (its lockfile or the `packageManager` field). In a monorepo (pnpm/npm workspaces, Turborepo, Nx), install at the root and set `start.cwd` to the app's folder (e.g. `"apps/web"`); `outDir` and the README stay at the repo root. If pnpm or yarn isn't installed, `npx -y pnpm@<version> install --frozen-lockfile` works without a global install; when a commit hook calls it too, put a shim on `PATH` that runs `npx -y pnpm@<version> "$@"` instead of skipping the hook.
 - `start.command` must stay in the foreground: Shipshape starts the server, waits for the port and stops it at the end. Call the dev binary directly (`./node_modules/.bin/vite --port 3171 --strictPort`) rather than a script that adds `--open` or chains other tasks. Astro 7+ sends `astro dev` to the background when it detects an AI agent: add `--ignore-lock`.
 - Static sites and docs (Astro, Vite SPAs, Eleventy, Hugo): prefer `build && preview` over dev mode. Dev mode adds toolbars and can disable features that need a build (search indexes, image optimization). If you need dev mode (sample mode only runs there) and a feature reads build output, build first: `"npm run build && exec ./node_modules/.bin/vite dev --port 3177"`.
@@ -105,7 +105,7 @@ Write `.shipshape/capture.json` (and make sure `.shipshape/` is in `.gitignore`)
 Wait for a yes, and take any changes into the config. Skip this only for a refresh, or when the user already said to go ahead without asking.
 
 ### 4. Capture
-Run `node "$SKILL/scripts/capture.mjs" .shipshape/capture.json`. Then **look at every image it lists** (Read the PNGs). Check for: error pages, loading spinners, empty states, cookie banners, dev overlays (the Next.js "N" badge or error toast), and any personal data. Read the `privacy` list in the output too: it catches text you might miss, but not numbers in charts or text inside images, so it doesn't replace looking. Fix the config (selectors, waits, `before` steps, env) and run again until every image is good and `privacy` is empty. Delete images you won't use.
+Run `node "$SKILL/scripts/capture.mjs" .shipshape/capture.json`. Then **look at every image it lists** (Read the PNGs). Check for: error pages, loading spinners, empty states, cookie banners, dev overlays (the Next.js "N" badge or error toast), and any personal data. Read the `privacy` list in the output too: it catches text you might miss, on the page and inside the images (`imagesRead` says how many OCR read; a finding marked `(text in the image)` came from it). OCR misreads small or stylized text and sees no faces, maps or handwriting, so it doesn't replace looking. Fix the config (selectors, waits, `before` steps, env) and run again until every image is good and `privacy` is empty. Delete images you won't use.
 
 **The demo.** By default it's a film: read `$SKILL/FILM.md` and follow it, with `"flow"` left out of the config. Take the screenshots first, since the film uses the same sample data. If the app suits a plain recording better (FILM.md says when), write a `flow` and `capture.mjs` records it as `demo.gif`.
 
@@ -138,16 +138,16 @@ On the same branch, fix what's safe and obviously right: add `.shipshape/` and m
 
 ### 7. Deliver
 1. `git switch -c shipshape/readme` (or another free name). Commit the README, `docs/readme/` images and the hygiene fixes. Follow the repo's commit conventions.
-2. Grade the review items again for the README you wrote, in `.shipshape/review-after.json`, with the same guides and the same strictness as before (your own work gets no benefit of the doubt), then run `check.mjs . --review .shipshape/review-after.json` for the **after** score.
+2. Start a new grader on the committed result (`$SKILL/reference/grading.md`, the same brief; the `run.works` fact is what happened in step 4). Its file becomes `.shipshape/review-after.json`, and `check.mjs . --review .shipshape/review-after.json` gives the **after** score. Report the number it gives, also when it's lower than you hoped.
 3. Report to the user, short:
-   - score before → after, one line per area, and the comparison from `benchmarks` (strong personal projects and the best in class)
+   - score before → after, one line per area, who graded the judgment items (`gradedBy`), and the comparison from `benchmarks` (strong personal projects and the best in class). It's a score for presentation: a small project can pass a famous one here, so don't call it better software
    - the top items in `advice`: what to do and the points it's worth. A README run usually lands a repo in the 70s; past that it takes things only the owner can add (tests, a live deploy, the decisions behind the build). Say that plainly instead of promising 100
    - secrets or personal data found (file, commit, what to do: rotate the key first, then clean history with `git filter-repo` only if the repo is going public)
    - the GitHub settings to apply, as ready-to-run commands, e.g.
      `gh repo edit --description "…" --homepage "https://…" --add-topic nextjs --add-topic supabase`
      and that the social preview image has to be uploaded by hand (Settings → General → Social preview → `docs/readme/social-preview.jpg`). GitHub only shows that setting on public repos; for a private repo, say it's for when they go public (the check lists it under `later`)
    - where the demo MP4 is, for posting, and anything in the film that's a stand-in (drawn footage, a canned answer from a paid service)
-   - if the user has a portfolio site: that a case study for it is one step away (see **Case study**)
+   - if the user has a portfolio site: that a case study for it is one step away (`$SKILL/reference/case-study.md`)
 4. Ask whether to push the branch and open a draft PR. On a yes: `git push -u origin HEAD` then `gh pr create --draft --fill`, using a PR body that shows the hero image and the before/after score.
 
 ### 8. Improve Shipshape
@@ -155,40 +155,26 @@ Every run should leave the skill a little better. After delivering, spend a minu
 
 1. List the friction from this run: anything that failed and needed a retry, anything you did by hand that a script could do, any image you had to retake, anything the user corrected.
 2. For each item, pick one:
-   - **Fix it** if the fix is small, generic and clearly right: a script bug, a missing option, a wrong or missing line in this file. Add a test when it touches `check.mjs` or `privacy.mjs`, then run `npm test --prefix "$SKILL"`.
-   - **Note it** in `$SKILL/LESSONS.md` (one generic line) if it might be a one-off.
-   - **Promote it** if `LESSONS.md` already has it: fix it in a script or this file, then move the line to the Promoted list.
+   - **Fix it** if the fix is small, generic and clearly right: a script bug, a missing option, a wrong or missing line in this file or a `reference/` file. Add a test when it touches `check.mjs`, `privacy.mjs` or `ocr.mjs`, then run `npm test --prefix "$SKILL"`.
+   - **Note it** in `$SKILL/LESSONS.md` (one generic line, under its stack's heading) if it might be a one-off.
+   - **Promote it** if `LESSONS.md` already has it: fix it in a script, this file or a `reference/` file, delete the line from `LESSONS.md`, and add a line to `CHANGELOG.md` under Unreleased.
    - **Skip it** if it was about that repo only.
-3. Keep this file tight. When you add a line, look for one to cut or merge.
+3. Keep this file tight. When you add a line, look for one to cut or merge. Detail for one kind of project goes in its `reference/` file, not here.
 4. If `$SKILL` isn't inside a git repo (installed as a plugin), don't edit it: end your report with the fixes as suggestions the user can send as an issue: https://github.com/aakashjariwala/shipshape/issues/new?template=stuck.yml Otherwise, commit in the Shipshape repo (`git -C "$SKILL" rev-parse --show-toplevel`) on a branch, never its default branch: `git switch -c improve/<date>` unless you're already on a non-default branch. Never put repo names, personal data or secrets in the skill. Tell the user in one or two lines what changed in the skill, and ask before pushing.
 
 If nothing went wrong, say so and skip the commit.
 
-## Adding a sample mode
+## More, when the run needs it
 
-Most apps worth showing read from a database, and the screenshots must not show real rows. The fix that worked on Next.js + Supabase apps: when `next dev` runs with no Supabase URL, swap the database client for an in-memory one full of made-up rows, and skip the login.
+Each of these is its own file, so a run reads only what applies. Read the file before doing that part.
 
-1. Copy `$SKILL/templates/sample-mode/client.ts` and `data.ts` into `lib/sample/`. The client covers the usual Supabase query calls (select with count, insert, upsert, update, delete, eq, gt/gte/lt/lte, in, is, not-is-null, ilike, `or()`, order, limit, range, single, `.select()` after a write, rpc, auth), jsonb paths (`edit_plan->duration` in a select, filter or order) and embedded selects of related rows (`asset:assets(title)`). Anything else throws with its name.
-2. Find every query: `grep -rn "\.from('" app lib components`. For each table, note the columns the app reads and the filters it uses. Then fill `build()` in `data.ts` with rows for every table:
-   - Made up, but believable for the person who'll see the screenshots: realistic names of places and merchants, round-ish amounts, a few months of history so charts have a shape.
-   - Dates relative to today, a seeded random generator (so every run matches), and nothing real: emails on `example.com`, phone numbers with `555`, no real card numbers or addresses.
-   - Match what the code expects: numbers as numbers, `null` where columns are empty, ids that constants in the code look up (e.g. a hard-coded account id).
-3. Wire it in, all behind `isSampleMode()` (no Supabase URL **and** a dev server, so a production deploy without keys can never serve it; the template's comment has the check for SvelteKit and Vite):
-   - the server client helper (e.g. `lib/supabase/server.ts`): `if (isSampleMode()) return sampleClient() as unknown as SupabaseClient;`
-   - the auth gate (`proxy.ts` / `middleware.ts`): return `NextResponse.next()` first thing in sample mode
-   - any paid API call (Claude, OpenAI, Stripe): return canned results in sample mode
-   - file storage (R2, S3, Supabase Storage) behind presigned or public URLs: return local paths in sample mode (`/sample/<key>`) and put made-up media in `public/sample/`. Make posters by drawing abstract HTML (gradients, shapes, a word or two) and screenshotting it with Playwright, and short clips from a poster with ffmpeg (`-loop 1 -i poster.png -t 3 -vf scale=720:-2 -pix_fmt yuv420p`). ffmpeg's `drawtext` isn't in every build, so draw text in the HTML
-   - browser-side Supabase clients, if the app writes from the browser: same swap, or leave writes failing quietly. In SvelteKit that includes universal `+layout.ts` / `+page.ts` loads, which also run in the browser
-4. Run it, open every page, and watch the server log for `Sample client: unsupported …`. Add what's missing.
-5. Typecheck, lint and run the tests with the repo's own scripts (`npm run typecheck`, not a bare `tsc`: Next.js 16 needs `next typegen` first). Commit it on its own (`Sample mode: …`), separate from the README commit, and say in the README that screenshots use sample data and where it lives.
-
-Not Supabase? Same idea: find the one place data comes from (an API client, an ORM, `fetch` wrappers) and give it a sample branch. Seed scripts that write a local file or local database work too (`LOCAL_DATA_DIR=.shipshape/demo-data`).
-
-## Case study
-
-When the user wants this project on their portfolio site, write `.shipshape/showcase.json`, following `$SKILL/templates/showcase.example.json`: the card summary, the page intro, facts (status, when, team, the user's own part), stack, why it was built, features, how it works (a flow of 2–5 boxes) and the problems worth telling. Same rules as the README: every claim true in the code and the history, plain sentences, no invented numbers. For a team project, check `git log --author` and say only what the user's own part was; ask if it's unclear. `color` is the app's own brand color, lightened if needed so it reads on a dark page.
-
-Screens name raw captures, since the portfolio frames them in its own style: capture with `"keepRaw": true` so `.shipshape/raw/<page>-desktop.png` and `-mobile.png` stay. Then run `node "$SKILL/scripts/showcase.mjs" .` and fix every problem it lists, privacy findings included: the text goes on a public page. The file stays in `.shipshape/` (not committed); the portfolio imports it from there.
+| When | Read |
+| --- | --- |
+| The app shows personal data and has no demo mode | `$SKILL/reference/sample-mode.md`: an in-memory sample client and made-up data, behind a dev-only switch |
+| It isn't a web app (CLI, library, script or ML pipeline, mobile app, browser extension, desktop app or game) | `$SKILL/reference/non-web.md`, the section for its kind |
+| Grading the review items, before and after | `$SKILL/reference/grading.md`: a separate agent does it |
+| The demo is a film | `$SKILL/FILM.md` |
+| The user wants the project on their portfolio site | `$SKILL/reference/case-study.md` |
 
 ## Refresh
 
@@ -200,11 +186,3 @@ When the user asks to refresh the screenshots (the app changed, the README alrea
 3. Deliver as in step 7 on a branch like `shipshape/refresh`, with a short PR body listing which images changed.
 
 If there's no `.shipshape/capture.json`, do a normal run instead.
-
-## Non-web projects
-- **CLI / terminal tools:** skip `capture.mjs`. If `vhs` is installed, write a `.tape` file and record a terminal GIF. If the tool can export its own output (Rich and Textual apps have `--export-svg`), export with `COLUMNS` set (off a terminal it defaults to 80 and clips), render the SVG to PNG with Playwright, crop off its own window chrome and frame it with `keepRaw`. Otherwise, use a short "Usage" section with real command output that you ran.
-- **Scripts and ML pipelines that write images** (OpenCV, PyTorch): write a render script in `.shipshape/` that calls the repo's own functions on its sample input and saves each stage, plus a small static page in `.shipshape/site/` that lays them out with ids on every part. Serve it with `python3 -m http.server <port> --bind localhost --directory .shipshape/site` as `start`: that gives pages, labeled close-ups and a film like a web app. Read the ground truth by hand where you can, and say so in the README.
-- **Libraries:** no screenshots. Lead with a 5–10 line usage example that actually runs, then the API. `check.mjs` reports `kind: "library"` and scores code examples instead of images, with no demo or diagram expected. Run the README's examples (against a small local server in `.shipshape/` if they make requests). A long, accurate README gets targeted edits, not a rewrite.
-- **Mobile / native apps:** an Expo app with `react-native-web` can be captured like a web app with `expo start --web`: `desktop: false` on every page, and a phone-sized `demoViewport` (the hero becomes a row of phones and the GIF 400 px on their own). Lists scroll inside a view, so `scroll` steps do nothing (click or `scrollTo` instead), and screens left in the navigation stack stay in the page, so wait on text with `>> visible=true`. Say in the README that the images are the web build. Otherwise ask the user for screenshots, or use the iOS Simulator if available. Frame them by pointing `pages` at nothing and dropping the images into `.shipshape/raw/<name>-mobile.png`, then run capture with `"keepRaw": true`, `"pages": [{"name": "<name>", "desktop": false}]` and no `start`.
-- **Browser extensions:** Playwright's Chromium no longer runs Manifest V2, and a loaded extension's popup can't be screenshotted on its own. Serve the extension folder with a small local server that injects, before each page's own scripts, a fake `chrome.*` (i18n from `_locales/en/messages.json`, tabs/storage calling back with sample data) plus the real background modules, so `getBackgroundPage()` can return the page itself. Show the popup in an `<iframe>` over a made-up page and click into it with `iframe#popup >> internal:control=enter-frame >> <selector>`. Keep the harness in the repo (e.g. `tools/preview/`, its own commit) and say in the README that the screenshots come from it.
-- **Desktop apps and games (Pygame, Swing, Tkinter, etc.):** don't screenshot the user's screen. Write a small render script in `.shipshape/` that loads the app's own code, fills it with made-up data, and draws each window or frame to a PNG off screen: Pygame with `SDL_VIDEODRIVER=dummy`, then `pygame.image.save`; Swing by calling the window builders, then `getRootPane().printAll()` into a `BufferedImage` scaled 2x so text stays sharp. Windows can be resized before drawing so they fit a README. If the app has a server, start the real one in a scratch folder and create the sample data through it, which also proves it runs. Save the images as `.shipshape/raw/<name>-desktop.png` and frame them with `"keepRaw": true`, `"pages": [{"name": "<name>", "desktop": false, "mobile": false}]`, no `start`, and `theme.displayUrl` set to the app's name (it becomes the window title). A recording in the repo (like a gameplay video) can be cut into the demo GIF with ffmpeg. The privacy scan can't read text in these images, so only use data you made up.

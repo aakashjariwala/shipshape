@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-08",
+  "updated": "2026-12-19",
   "about": "Pinned public repos scored with check.mjs and the reviews in evals/benchmarks/. 'personal' are polished solo or small-team projects, the main comparison; 'best' are well-known projects, the ceiling. Rebuild with evals/benchmarks.sh.",
   "repos": [
     {

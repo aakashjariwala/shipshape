@@ -34,6 +34,9 @@ jobs:
           cache-dependency-path: skills/shipshape/package-lock.json
       - run: npm ci
       - run: npm test
+      - name: Tests for the eval checks
+        working-directory: .
+        run: node --test evals/*.test.mjs
 
   evals:
     name: Evals on Linux (capture on 3 public repos)

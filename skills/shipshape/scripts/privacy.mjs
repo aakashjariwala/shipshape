@@ -1,7 +1,8 @@
 // Looks for personal data in the text a captured page shows: emails, phone numbers, card numbers,
 // street addresses, ID numbers, tokens, and health terms (medications, substances, diagnoses).
-// capture.mjs runs it on every screenshot and every demo step. It's a safety net, not proof:
-// numbers in charts and text inside images aren't seen.
+// capture.mjs runs it on every screenshot and every demo step, and ocr.mjs feeds it the text read from
+// the images themselves (charts, photos, stills drawn outside a browser). It's a safety net, not proof:
+// OCR misreads small or stylized text, and a face or a map pin is personal data no pattern will find.
 
 // Made-up values that are fine to show.
 const SAFE_EMAIL = /@(example\.(com|org|net)|test\.com|.*\.test|.*\.example|.*\.invalid|localhost)$/i;
