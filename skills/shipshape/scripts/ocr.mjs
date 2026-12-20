@@ -8,18 +8,22 @@
 // On its own it scans images made some other way (a render script, screenshots the user sent) and prints
 // { scanned, privacy }. --config reads privacy.allow from the capture config. Exit code 1 on a finding.
 //
-// Everything runs on this machine (Tesseract compiled to WebAssembly, English data from node_modules).
+// Animated images (a README's demo.webp or a GIF) are read one frame a second, up to 15 frames, which
+// needs ffmpeg. Everything runs on this machine (Tesseract compiled to WebAssembly, English data from node_modules).
 // Like the text scan it's a safety net, not proof: small, stylized or low-contrast text can be misread.
 
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { findFfmpeg } from "./app.mjs";
 import { scanText } from "./privacy.mjs";
 
 const requireFromSkill = createRequire(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "package.json"));
-const IMAGE = /\.(png|jpe?g|webp|bmp)$/i;
+const IMAGE = /\.(png|jpe?g|webp|bmp|gif|avif)$/i;
+const FRAMES_MAX = 15;
 export const OCR_MISSING = "The images weren't read for personal data: the OCR package isn't installed. Run doctor.mjs --fix, then capture again.";
 
 /** Where the OCR package and its English data are, or null when they aren't installed. */
@@ -29,6 +33,58 @@ export function ocrPaths() {
   } catch {
     return null;
   }
+}
+
+/**
+ * Whether a file holds more than one frame. Tesseract can't decode those, and an animated WebP crashes
+ * its worker instead of failing, so they're split into stills first. A WebP says so in its VP8X header.
+ */
+export function isAnimated(file) {
+  if (/\.(gif|avif)$/i.test(file)) return true;
+  if (!/\.webp$/i.test(file)) return false;
+  const head = Buffer.alloc(21);
+  const fd = fs.openSync(file, "r");
+  try {
+    fs.readSync(fd, head, 0, 21, 0);
+  } finally {
+    fs.closeSync(fd);
+  }
+  return head.toString("latin1", 12, 16) === "VP8X" && (head[20] & 0x02) !== 0;
+}
+
+/**
+ * Splits animated images into PNG stills, one a second (up to 15), in a temporary folder. Returns the
+ * files to read, where each still came from (`from`: "demo.webp at 3s"), what couldn't be read, and
+ * a cleanup function. An AVIF next to a WebP or GIF of the same name is the same film, so it's skipped.
+ */
+export function stills(files) {
+  const read = [], from = new Map(), unread = [];
+  let tmp = null;
+  const ffmpeg = files.some(isAnimated) ? findFfmpeg() : null;
+  for (const file of files) {
+    if (!isAnimated(file)) {
+      read.push(file);
+      continue;
+    }
+    const stem = file.replace(/\.[^.]+$/, "");
+    if (/\.avif$/i.test(file) && files.some((f) => f !== file && /\.(webp|gif)$/i.test(f) && f.replace(/\.[^.]+$/, "") === stem)) continue;
+    if (!ffmpeg) {
+      unread.push(file);
+      continue;
+    }
+    tmp ??= fs.mkdtempSync(path.join(os.tmpdir(), "shipshape-ocr-"));
+    const prefix = path.join(tmp, `${read.length}-${path.basename(stem)}-`);
+    try {
+      execFileSync(ffmpeg, ["-v", "error", "-i", file, "-vf", "fps=1", "-frames:v", String(FRAMES_MAX), `${prefix}%02d.png`], { stdio: "ignore" });
+    } catch {}
+    const frames = fs.readdirSync(tmp).map((f) => path.join(tmp, f)).filter((f) => f.startsWith(prefix)).sort();
+    if (!frames.length) unread.push(file);
+    frames.forEach((f, i) => {
+      read.push(f);
+      from.set(f, { file, at: i });
+    });
+  }
+  return { read, from, unread, cleanup: () => tmp && fs.rmSync(tmp, { recursive: true, force: true }) };
 }
 
 /**
@@ -66,7 +122,8 @@ const TLD = "com|org|net|edu|gov|io|dev|app|co|me|us|uk|ca";
 const CARD_WORD = "visa|mastercard|amex|american express|discover|card|debit|credit|checking|savings|account|acct";
 export function tidy(text) {
   return text
-    .replace(/[ \t]*@[ \t]*/g, "@")
+    // "pat @ mail.com" and "pat@ mail.com" are split addresses; "IG @handle" is a handle, so it's left alone.
+    .replace(/(\S)[ \t]*@[ \t]+|(\S)@[ \t]*/g, (_, a, b) => `${a ?? b}@`)
     .replace(new RegExp(`(@[A-Za-z0-9-]+)[ \\t]*[. ][ \\t]*(${TLD})\\b`, "gi"), "$1.$2")
     .replace(/[•·●∙*]{2,}[ \t]*(?=\d{4}\b)/g, "•• ")
     .replace(new RegExp(`\\b(${CARD_WORD})\\b[ \\t]*[^\\w\\s]{2,}[ \\t]*(?=\\d{4}\\b)`, "gi"), "$1 •• ");
@@ -77,16 +134,26 @@ export function tidy(text) {
  * same thing isn't listed twice. Returns { privacy: [{ where, kind, match }], warning }.
  */
 export async function scanImages(files, { allow = [], known = [], label = (f) => path.basename(f) } = {}) {
-  const read = await readImages(files);
-  if (!read) return { privacy: [], warning: OCR_MISSING };
-  const privacy = [];
-  for (const { file, text } of read) {
-    for (const f of scanText(tidy(text), allow)) {
-      if ([...known, ...privacy].some((x) => x.kind === f.kind && x.match === f.match)) continue;
-      privacy.push({ where: `${label(file)} (text in the image)`, ...f });
+  if (!ocrPaths()) return { privacy: [], warning: OCR_MISSING };
+  const split = stills(files);
+  try {
+    const read = await readImages(split.read);
+    const privacy = [];
+    for (const { file, text } of read) {
+      const still = split.from.get(file);
+      const where = still ? `${label(still.file)} at ${still.at}s` : label(file);
+      for (const f of scanText(tidy(text), allow)) {
+        if ([...known, ...privacy].some((x) => x.kind === f.kind && x.match === f.match)) continue;
+        privacy.push({ where: `${where} (text in the image)`, ...f });
+      }
     }
+    const warning = split.unread.length
+      ? `These animated images weren't read for personal data (${findFfmpeg() ? "ffmpeg couldn't split them" : "they need ffmpeg"}): ${split.unread.map(label).join(", ")}. Look at them yourself.`
+      : null;
+    return { privacy, warning };
+  } finally {
+    split.cleanup();
   }
-  return { privacy, warning: null };
 }
 
 /** Every image under the given files and folders. */
@@ -113,5 +180,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const files = listImages(inputs);
   const { privacy, warning } = await scanImages(files, { allow, label: (f) => path.relative(process.cwd(), f) });
   console.log(JSON.stringify({ scanned: files.length, privacy, ...(warning && { warnings: [warning] }) }, null, 2));
-  process.exit(warning ? 2 : privacy.length ? 1 : 0);
+  process.exit(privacy.length ? 1 : warning === OCR_MISSING ? 2 : 0);
 }

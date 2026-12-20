@@ -6,7 +6,8 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { listImages, scanImages, tidy } from "./ocr.mjs";
+import { isAnimated, listImages, scanImages, tidy } from "./ocr.mjs";
+import { findFfmpeg } from "./app.mjs";
 import { scanText } from "./privacy.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -26,6 +27,8 @@ test("tidy doesn't invent findings", () => {
   assert.deepEqual(kinds("Totals ... 2026 and +++ 2024"), []);
   assert.deepEqual(kinds("Card: 4 items, 2024"), []);
   assert.deepEqual(kinds("Reach us @ the front desk. Come by"), []);
+  assert.deepEqual(kinds("IG @sample.dj · TikTok @sample.gym"), [], "social handles aren't emails");
+  assert.deepEqual(kinds("09:30\nUniversity St. Parking Garage"), [], "an address doesn't run across lines");
 });
 
 test("reads personal data drawn inside an image", async () => {
@@ -66,4 +69,19 @@ test("the command scans folders and exits 1 on a finding", () => {
   const cfg = path.join(dir, "capture.json");
   fs.writeFileSync(cfg, JSON.stringify({ privacy: { allow: ["/@notarealdomain-shipshape\\.com$/", "sertraline", "/8731/"] } }));
   assert.equal(run(dir, "--config", cfg).code, 0);
+});
+
+test("an animated WebP is read frame by frame, not crashed on", { skip: !findFfmpeg() && "needs ffmpeg" }, async () => {
+  // ocr-anim.webp: two seconds of ocr-clean.png, then two of ocr-sample.png, written by webp.mjs like a README film.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ocr-anim-"));
+  fs.copyFileSync(path.join(here, "fixtures", "ocr-anim.webp"), path.join(dir, "demo.webp"));
+  fs.copyFileSync(sample, path.join(dir, "demo.avif")); // stands in for the AVIF twin film.mjs writes, which is skipped
+  assert.equal(isAnimated(path.join(dir, "demo.webp")), true);
+  assert.equal(isAnimated(sample), false);
+  const before = fs.readdirSync(os.tmpdir()).filter((f) => f.startsWith("shipshape-ocr-")).length;
+  const { privacy, warning } = await scanImages(listImages([dir]));
+  assert.equal(warning, null);
+  assert.deepEqual(privacy.map((f) => f.kind).sort(), ["card ending", "email", "health term"]);
+  assert.ok(privacy.every((f) => /^demo\.webp at [23]s \(text in the image\)$/.test(f.where)), JSON.stringify(privacy));
+  assert.equal(fs.readdirSync(os.tmpdir()).filter((f) => f.startsWith("shipshape-ocr-")).length, before, "the stills are cleaned up");
 });
