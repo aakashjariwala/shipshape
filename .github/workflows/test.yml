@@ -32,9 +32,6 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
           cache-dependency-path: skills/shipshape/package-lock.json
-      # The test that reads an animated WebP needs it, and is skipped without it.
-      - name: Install ffmpeg
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - run: npm ci
       - run: npm test
       - name: Tests for the eval checks

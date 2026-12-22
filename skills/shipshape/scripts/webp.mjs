@@ -41,3 +41,33 @@ export function animatedWebp(frames, { width, height, fps }) {
   head.writeUInt32LE(body.length, 4);
   return Buffer.concat([head, body]);
 }
+
+/**
+ * The still WebP showing at each whole second of an animated one, up to `max`. Null when a frame covers
+ * only part of the picture, as other encoders write them: those need a real decoder to put together.
+ */
+export function webpStills(file, max) {
+  const u24At = (i) => file.readUIntLE(i, 3);
+  let canvas = null, end = 0;
+  const frames = [];
+  for (let i = 12; i + 8 <= file.length; ) {
+    const id = file.toString("latin1", i, i + 4), size = file.readUInt32LE(i + 4), at = i + 8;
+    if (id === "VP8X") canvas = [u24At(at + 4), u24At(at + 7)];
+    if (id === "ANMF") {
+      if (!canvas || u24At(at) || u24At(at + 3) || u24At(at + 6) !== canvas[0] || u24At(at + 9) !== canvas[1]) return null;
+      end += u24At(at + 12);
+      frames.push({ end, body: file.subarray(at + 16, at + size), size: file.subarray(at + 6, at + 12) });
+    }
+    i = at + size + (size % 2);
+  }
+  const out = [];
+  for (let s = 0; s < max && s * 1000 < end; s++) {
+    const { body, size } = frames.find((f) => f.end > s * 1000);
+    const image = imageChunks(Buffer.concat([Buffer.from("RIFF\0\0\0\0WEBP", "latin1"), body]));
+    // A still with transparency needs the extended header; 0x10 says it has alpha.
+    const alpha = image.toString("latin1", 0, 4) === "ALPH" ? chunk("VP8X", Buffer.concat([Buffer.from([0x10, 0, 0, 0]), size])) : Buffer.alloc(0);
+    const still = Buffer.concat([Buffer.from("WEBP"), alpha, image]);
+    out.push(chunk("RIFF", still));
+  }
+  return out.length ? out : null;
+}

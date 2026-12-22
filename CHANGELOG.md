@@ -18,7 +18,7 @@ Shipshape no longer grades its own README, and the privacy scan reads the text i
 - README, gallery, and social card: new heroes for my six apps, and their scores from the separate grader. They're 83–91, where their own runs had given 90–95.
 
 ### Fixed
-- `ocr.mjs` reads an animated WebP or GIF (a README's `demo.webp`) one frame a second with ffmpeg. Before, Tesseract crashed on it and stopped the whole scan.
+- `ocr.mjs` reads an animated WebP or GIF (a README's `demo.webp`) one frame a second. Before, Tesseract crashed on it and stopped the whole scan.
 - The image scan no longer reads a social handle ("IG @sample.dj") as an email, or joins a time and the next line into a street address.
 - `check.mjs` sees Spring's `${NAME}` in `application.properties` and `.yml`, and `System.getenv` in Java, as env vars.
 - Hero images could end in a pale line along the bottom edge.

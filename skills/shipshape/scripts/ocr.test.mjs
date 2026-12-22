@@ -7,7 +7,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { isAnimated, listImages, scanImages, tidy } from "./ocr.mjs";
-import { findFfmpeg } from "./app.mjs";
+import { webpStills } from "./webp.mjs";
 import { scanText } from "./privacy.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -71,7 +71,7 @@ test("the command scans folders and exits 1 on a finding", () => {
   assert.equal(run(dir, "--config", cfg).code, 0);
 });
 
-test("an animated WebP is read frame by frame, not crashed on", { skip: !findFfmpeg() && "needs ffmpeg" }, async () => {
+test("an animated WebP is read frame by frame, not crashed on", async () => {
   // ocr-anim.webp: two seconds of ocr-clean.png, then two of ocr-sample.png, written by webp.mjs like a README film.
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ocr-anim-"));
   fs.copyFileSync(path.join(here, "fixtures", "ocr-anim.webp"), path.join(dir, "demo.webp"));
@@ -84,4 +84,16 @@ test("an animated WebP is read frame by frame, not crashed on", { skip: !findFfm
   assert.deepEqual(privacy.map((f) => f.kind).sort(), ["card ending", "email", "health term"]);
   assert.ok(privacy.every((f) => /^demo\.webp at [23]s \(text in the image\)$/.test(f.where)), JSON.stringify(privacy));
   assert.equal(fs.readdirSync(os.tmpdir()).filter((f) => f.startsWith("shipshape-ocr-")).length, before, "the stills are cleaned up");
+});
+
+test("splitting an animated WebP: one still a second, and partial frames are left to ffmpeg", () => {
+  const film = fs.readFileSync(path.join(here, "fixtures", "ocr-anim.webp"));
+  const got = webpStills(film, 15);
+  assert.equal(got.length, 4);
+  assert.ok(got[0].equals(got[1]) && got[2].equals(got[3]) && !got[1].equals(got[2]));
+  assert.equal(got[0].readUInt32LE(4), got[0].length - 8, "a well-formed file");
+  assert.equal(webpStills(film, 3).length, 3);
+  const partial = Buffer.from(film);
+  partial[partial.indexOf("ANMF") + 8] = 1; // the first frame starts 2 px in
+  assert.equal(webpStills(partial, 15), null);
 });
