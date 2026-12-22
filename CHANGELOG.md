@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.9.0 (2026-12-21)
 
-Fixes from running v0.8.0 on 13 of my own repos, and four changes to how Shipshape checks its own work.
+Shipshape no longer grades its own README, and the privacy scan reads the text inside images. Plus fixes from running v0.8.0 on 13 of my own repos.
+
+**Worth knowing:** the first run after updating installs Shipshape's packages again, now with OCR (about 230 MB in all, 58 MB of it new). A full run also uses more of your Claude usage than before: two grading agents now read the repo, and one end-to-end test with a demo film came to about $9.
 
 ### Added
 - **A separate agent grades the judgment items.** About 40 of the 100 points are judgment calls, and the session that wrote the README used to grade them. Now a fresh agent does, before and after, from one brief (`reference/grading.md`), without being told what changed. The report says who graded, and that the score is about how the repo presents itself, not how good the software is.
@@ -13,10 +15,10 @@ Fixes from running v0.8.0 on 13 of my own repos, and four changes to how Shipsha
 - `SKILL.md` is about a fifth shorter. Sample mode, projects that aren't web apps, and case studies moved to `reference/` files that a run reads only when it needs them.
 - `LESSONS.md` is grouped by stack, so a run reads its own sections. Lessons that were already fixed moved to `docs/lessons-history.md`.
 - The benchmark repos were scored again with the current `check.mjs`. Their scores didn't change.
-- README, gallery and social card: my six apps' scores after a second run with v0.8 (90–95), and their new heroes.
+- README, gallery, and social card: new heroes for my six apps, and their scores from the separate grader. They're 83–91, where their own runs had given 90–95.
 
 ### Fixed
-- `ocr.mjs` reads an animated WebP or GIF (a README's `demo.webp`) one frame a second with ffmpeg. Before, Tesseract crashed on it and stopped the whole scan.
+- `ocr.mjs` reads an animated WebP or GIF (a README's `demo.webp`) one frame a second. Before, Tesseract crashed on it and stopped the whole scan.
 - The image scan no longer reads a social handle ("IG @sample.dj") as an email, or joins a time and the next line into a street address.
 - `check.mjs` sees Spring's `${NAME}` in `application.properties` and `.yml`, and `System.getenv` in Java, as env vars.
 - Hero images could end in a pale line along the bottom edge.

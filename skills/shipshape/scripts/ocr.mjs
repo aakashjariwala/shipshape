@@ -8,8 +8,8 @@
 // On its own it scans images made some other way (a render script, screenshots the user sent) and prints
 // { scanned, privacy }. --config reads privacy.allow from the capture config. Exit code 1 on a finding.
 //
-// Animated images (a README's demo.webp or a GIF) are read one frame a second, up to 15 frames, which
-// needs ffmpeg. Everything runs on this machine (Tesseract compiled to WebAssembly, English data from node_modules).
+// Animated images (a README's demo.webp or a GIF) are read one frame a second, up to 15 frames. A GIF, or
+// a WebP from another tool, needs ffmpeg for that. Everything runs on this machine (Tesseract compiled to WebAssembly, English data from node_modules).
 // Like the text scan it's a safety net, not proof: small, stylized or low-contrast text can be misread.
 
 import fs from "node:fs";
@@ -20,6 +20,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { findFfmpeg } from "./app.mjs";
 import { scanText } from "./privacy.mjs";
+import { webpStills } from "./webp.mjs";
 
 const requireFromSkill = createRequire(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "package.json"));
 const IMAGE = /\.(png|jpe?g|webp|bmp|gif|avif)$/i;
@@ -53,7 +54,7 @@ export function isAnimated(file) {
 }
 
 /**
- * Splits animated images into PNG stills, one a second (up to 15), in a temporary folder. Returns the
+ * Splits animated images into stills, one a second (up to 15), in a temporary folder. Returns the
  * files to read, where each still came from (`from`: "demo.webp at 3s"), what couldn't be read, and
  * a cleanup function. An AVIF next to a WebP or GIF of the same name is the same film, so it's skipped.
  */
@@ -68,13 +69,15 @@ export function stills(files) {
     }
     const stem = file.replace(/\.[^.]+$/, "");
     if (/\.avif$/i.test(file) && files.some((f) => f !== file && /\.(webp|gif)$/i.test(f) && f.replace(/\.[^.]+$/, "") === stem)) continue;
-    if (!ffmpeg) {
-      unread.push(file);
-      continue;
-    }
     tmp ??= fs.mkdtempSync(path.join(os.tmpdir(), "shipshape-ocr-"));
     const prefix = path.join(tmp, `${read.length}-${path.basename(stem)}-`);
+    // Films made by film.mjs are split here: many ffmpeg versions, Ubuntu's included, can't decode an animated WebP.
+    let own = null;
     try {
+      own = /\.webp$/i.test(file) ? webpStills(fs.readFileSync(file), FRAMES_MAX) : null;
+    } catch {}
+    own?.forEach((still, i) => fs.writeFileSync(`${prefix}${String(i + 1).padStart(2, "0")}.webp`, still));
+    if (!own && ffmpeg) try {
       execFileSync(ffmpeg, ["-v", "error", "-i", file, "-vf", "fps=1", "-frames:v", String(FRAMES_MAX), `${prefix}%02d.png`], { stdio: "ignore" });
     } catch {}
     const frames = fs.readdirSync(tmp).map((f) => path.join(tmp, f)).filter((f) => f.startsWith(prefix)).sort();
