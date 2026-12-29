@@ -99,7 +99,7 @@ ln -s ~/Code/shipshape/skills/shipshape ~/.claude/skills/shipshape
 
 Needs Node 20+, git, and `ffmpeg` for the MP4 and GIF (`brew install ffmpeg` on macOS, `sudo apt install ffmpeg` on Debian or Ubuntu). The GitHub CLI (`gh`, signed in) is optional: without it the score skips the GitHub settings.
 
-The first run installs Playwright, headless Chromium and Mermaid (about 360 MB) into the skill folder. To set up ahead of time, or to see what's missing:
+The first run installs about 440 MB: Playwright, Mermaid, and text recognition in the skill folder (about 230 MB), and headless Chromium in Playwright's shared cache (about 210 MB). To set up ahead of time, or to see what's missing:
 
 ```bash
 node skills/shipshape/scripts/doctor.mjs . --fix
