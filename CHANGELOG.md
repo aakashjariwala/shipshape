@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- The README is about a quarter of its old length, with the install commands at the top. The details on each script, the tested stacks, and the plain skill install moved to `docs/how-it-works.md`.
+
 ## 0.9.0 (2026-12-21)
 
 Shipshape no longer grades its own README, and the privacy scan reads the text inside images. Plus fixes from running v0.8.0 on 13 of my own repos.
