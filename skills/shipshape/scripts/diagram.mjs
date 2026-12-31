@@ -13,6 +13,9 @@
 // .shipshape/<name>-preview.png (both themes side by side, not for committing) so the layout can be checked
 // by looking at one image: a tangled layout usually needs fewer crossing arrows or a subgraph.
 
+// Mermaid here is @mermaid-js/tiny: the same version and output in one 2.6 MB file, without mindmap,
+// architecture-beta and KaTeX. The full package is over 100 MB with its dependencies.
+
 import { chromium } from "playwright";
 import { createRequire } from "node:module";
 import fs from "node:fs";
@@ -34,7 +37,7 @@ if (!accent) {
 
 let mermaidJs;
 try {
-  mermaidJs = createRequire(import.meta.url).resolve("mermaid/dist/mermaid.min.js");
+  mermaidJs = createRequire(import.meta.url).resolve("@mermaid-js/tiny/dist/mermaid.tiny.js");
 } catch {
   fail("Mermaid isn't installed in the skill folder. Run: node scripts/doctor.mjs . --fix");
 }
@@ -94,7 +97,8 @@ try {
   out.preview = path.relative(process.cwd(), previewFile);
 } catch (e) {
   await browser.close();
-  fail(`Mermaid couldn't draw ${src}: ${String(e.message ?? e).split("\n")[0]}`);
+  const why = String(e.message ?? e).split("\n")[0];
+  fail(`Mermaid couldn't draw ${src}: ${why}${/No diagram type detected/.test(why) ? "\nShipshape's smaller Mermaid build has no mindmap or architecture-beta diagrams. Use a flowchart." : ""}`);
 }
 await browser.close();
 

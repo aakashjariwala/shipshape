@@ -57,7 +57,7 @@ When the app changes, ask Claude to "refresh the README screenshots."
 - Node 20+, git, and `ffmpeg` for the video. The GitHub CLI is optional.
 - macOS or Linux. Windows is untested.
 - An app that runs locally. It has worked with Next.js, SvelteKit, Vue, Astro, Flask, Django, Spring Boot, Expo, browser extensions, CLIs, libraries, and desktop apps.
-- About 440 MB for the first run's downloads, and about 20 minutes for a full run.
+- About 250 MB of disk space for what the first run installs (41 MB of packages, the rest is headless Chromium), and about 20 minutes for a full run.
 
 Stuck? [Open an issue](https://github.com/aakashjariwala/shipshape/issues/new?template=stuck.yml) with what it said.
 
