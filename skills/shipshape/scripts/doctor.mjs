@@ -58,7 +58,7 @@ const browserInstall = `npx --prefix ${q(SKILL)} playwright install --only-shell
 
 const mermaidPath = () => {
   try {
-    return requireFromSkill.resolve("mermaid/dist/mermaid.min.js");
+    return requireFromSkill.resolve("@mermaid-js/tiny/dist/mermaid.tiny.js");
   } catch {
     return null;
   }
