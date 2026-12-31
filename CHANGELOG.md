@@ -1,10 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.9.1 (2026-12-31)
+
+A smaller first install and a shorter README.
+
+**Worth knowing:** the first run after updating installs Shipshape's packages again, now 41 MB instead of 233 MB.
 
 ### Changed
 - The README is about a quarter of its old length, with the install commands at the top. The details on each script, the tested stacks, and the plain skill install moved to `docs/how-it-works.md`.
-- **The first run installs 41 MB of packages instead of 233 MB**, and downloads about half as much. With headless Chromium that's about 250 MB in all, down from about 440. Diagrams are drawn with Mermaid's own smaller build (`@mermaid-js/tiny`, same version), and `trim.mjs` deletes the OCR engines and data that never load. The smaller build has no mindmap or `architecture-beta` diagrams, which Shipshape doesn't ask for; its other diagrams come out the same.
+- **The first run installs 41 MB of packages instead of 233 MB**, and downloads about half as much. With headless Chromium that's about 250 MB in all, down from about 440. Diagrams are drawn with Mermaid's own smaller build (`@mermaid-js/tiny`, same version), and `trim.mjs` deletes the OCR engines and data that never load. The smaller build has no mindmaps, `architecture-beta` diagrams or math, which Shipshape doesn't ask for; its other diagrams come out the same.
 
 ## 0.9.0 (2026-12-21)
 
